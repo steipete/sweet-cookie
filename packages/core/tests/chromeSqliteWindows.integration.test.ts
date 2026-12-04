@@ -1,14 +1,16 @@
 import { execFileSync } from "node:child_process";
 import { createCipheriv, createHash, randomBytes } from "node:crypto";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { importNodeSqlite } from "../src/util/nodeSqlite.js";
 
 const describeIfWin = process.platform === "win32" ? describe : describe.skip;
+// Both DPAPI subprocesses need room for cold PowerShell startup on shared CI runners.
+const dpapiTimeoutMs = 30_000;
 
 function dpapiProtect(data: Buffer): Buffer {
 	const inputB64 = data.toString("base64");
@@ -21,6 +23,7 @@ function dpapiProtect(data: Buffer): Buffer {
 		`[Convert]::ToBase64String($out)`;
 	const out = execFileSync("powershell", ["-NoProfile", "-NonInteractive", "-Command", script], {
 		encoding: "utf8",
+		timeout: dpapiTimeoutMs,
 	});
 	return Buffer.from(out.trim(), "base64");
 }
@@ -69,50 +72,55 @@ async function createChromiumCookiesDb(options: {
 }
 
 describeIfWin("chrome sqlite (windows) integration", () => {
-	it("decrypts v10 AES-GCM cookies using DPAPI-wrapped master key", async () => {
-		vi.resetModules();
+	it(
+		"decrypts v10 AES-GCM cookies using DPAPI-wrapped master key",
+		async () => {
+			vi.resetModules();
 
-		const root = mkdtempSync(path.join(tmpdir(), "sweet-cookie-win-it-"));
-		const userDataDir = path.join(root, "User Data");
-		const cookiesDir = path.join(userDataDir, "Default", "Network");
-		mkdirSync(cookiesDir, { recursive: true });
-		const dbPath = path.join(cookiesDir, "Cookies");
+			const root = mkdtempSync(path.join(tmpdir(), "sweet-cookie-win-it-"));
+			onTestFinished(() => rmSync(root, { recursive: true, force: true }));
+			const userDataDir = path.join(root, "User Data");
+			const cookiesDir = path.join(userDataDir, "Default", "Network");
+			mkdirSync(cookiesDir, { recursive: true });
+			const dbPath = path.join(cookiesDir, "Cookies");
 
-		const masterKey = randomBytes(32);
-		const protectedKey = dpapiProtect(masterKey);
+			const masterKey = randomBytes(32);
+			const protectedKey = dpapiProtect(masterKey);
 
-		const localState = {
-			os_crypt: {
-				encrypted_key: Buffer.concat([Buffer.from("DPAPI", "utf8"), protectedKey]).toString(
-					"base64",
-				),
-			},
-		};
+			const localState = {
+				os_crypt: {
+					encrypted_key: Buffer.concat([Buffer.from("DPAPI", "utf8"), protectedKey]).toString(
+						"base64",
+					),
+				},
+			};
 
-		writeFileSync(path.join(userDataDir, "Local State"), JSON.stringify(localState), "utf8");
+			writeFileSync(path.join(userDataDir, "Local State"), JSON.stringify(localState), "utf8");
 
-		const encryptedValue = encryptAes256GcmCookieValue({
-			key: masterKey,
-			stripHashPrefix: true,
-			value: "cookie-value",
-		});
+			const encryptedValue = encryptAes256GcmCookieValue({
+				key: masterKey,
+				stripHashPrefix: true,
+				value: "cookie-value",
+			});
 
-		await createChromiumCookiesDb({
-			dbPath,
-			metaVersion: 24,
-			host: ".example.com",
-			encryptedValue,
-		});
+			await createChromiumCookiesDb({
+				dbPath,
+				metaVersion: 24,
+				host: ".example.com",
+				encryptedValue,
+			});
 
-		const { getCookiesFromChromeSqliteWindows } =
-			await import("../src/providers/chromeSqliteWindows.js");
-		const res = await getCookiesFromChromeSqliteWindows(
-			{ profile: dbPath, includeExpired: true },
-			["https://example.com/"],
-			null,
-		);
+			const { getCookiesFromChromeSqliteWindows } =
+				await import("../src/providers/chromeSqliteWindows.js");
+			const res = await getCookiesFromChromeSqliteWindows(
+				{ profile: dbPath, includeExpired: true, timeoutMs: dpapiTimeoutMs },
+				["https://example.com/"],
+				null,
+			);
 
-		expect(res.cookies).toHaveLength(1);
-		expect(res.cookies[0]?.value).toBe("cookie-value");
-	}, 15_000);
+			expect(res.cookies).toHaveLength(1);
+			expect(res.cookies[0]?.value).toBe("cookie-value");
+		},
+		2 * dpapiTimeoutMs + 15_000,
+	);
 });
