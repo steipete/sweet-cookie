@@ -2,9 +2,13 @@
 
 ## Unreleased
 
+## 0.4.6 - 2026-12-05
+
+**Highlights:** Reliable Chromium and Firefox cookie reads with large origin lists, with host-only cookie scope preserved.
+
+- Fix Chromium and Firefox reads with large origin lists by balancing SQLite host filters, preserving host-only cookie scope. Thanks @privatenumber. (#72)
 - Tests: bound Windows DPAPI fixture setup and allow cold PowerShell startup on shared CI runners.
 - Development: update Vite, Vitest, Node types, and lint/format tooling while retaining the Node 22 runtime floor.
-- Fix Chromium and Firefox reads with large origin lists by balancing SQLite host filters, preserving host-only cookie scope. Thanks @privatenumber. (#72)
 - Development: refresh Vitest, coverage, lint, and formatting tooling and compatible transitive dependencies without changing the Node runtime floor.
 
 ## 0.4.5 - 2026-11-15
