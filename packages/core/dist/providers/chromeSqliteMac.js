@@ -70,6 +70,8 @@ export async function getCookiesFromChromeSqliteMac(options, origins, allowlistN
         // `security find-generic-password` is stable and avoids any native Node keychain modules.
         const keychain = resolveKeychainForDb(db.dbPath, options.chromiumBrowser);
         const passwordResult = await readKeychainGenericPasswordFirst({
+            browser: keychain.account.toLowerCase(),
+            resolver: options.safeStoragePassword,
             account: keychain.account,
             services: keychain.services,
             timeoutMs: options.timeoutMs ?? 3_000,

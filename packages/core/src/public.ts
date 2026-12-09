@@ -73,6 +73,9 @@ export async function getCookies(options: GetCookiesOptions): Promise<GetCookies
 		let result: GetCookiesResult;
 		if (browser === "chrome") {
 			const chromeOptions: Parameters<typeof getCookiesFromChrome>[0] = {};
+			if (options.safeStoragePassword !== undefined) {
+				chromeOptions.safeStoragePassword = options.safeStoragePassword;
+			}
 			const chromeProfile =
 				options.chromeProfile ?? options.profile ?? readEnv("SWEET_COOKIE_CHROME_PROFILE");
 			if (options.timeoutMs !== undefined) {
@@ -97,6 +100,9 @@ export async function getCookies(options: GetCookiesOptions): Promise<GetCookies
 			}, chromeProfile);
 		} else if (browser === "edge") {
 			const edgeOptions: Parameters<typeof getCookiesFromEdge>[0] = {};
+			if (options.safeStoragePassword !== undefined) {
+				edgeOptions.safeStoragePassword = options.safeStoragePassword;
+			}
 			const edgeProfile =
 				options.edgeProfile ??
 				options.profile ??

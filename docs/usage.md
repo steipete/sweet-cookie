@@ -211,3 +211,28 @@ await getCookies({
 ```
 
 The JSON schema and extension behavior are documented in the [cookie extraction specification](spec.md).
+
+### Caller-owned Safe Storage resolution
+
+On macOS and Linux, `safeStoragePassword(target, lookup)` lets library callers supply a Chromium Safe Storage password or retain one in their own in-memory cache. It is not used for Windows, Firefox, Safari, or successful inline reads. No password cache is owned by Sweet Cookie, and no password is written to the environment or disk.
+
+```ts
+const passwords = new Map<string, string>();
+await getCookies({
+	url: "https://example.com/",
+	browsers: ["chrome"],
+	safeStoragePassword: async (target, lookup) => {
+		const key = JSON.stringify(target);
+		const password = passwords.get(key) ?? (await lookup());
+		if (password !== undefined) passwords.set(key, password);
+		return password;
+	},
+});
+// Clear passwords when the caller's session ends or credentials change.
+```
+
+The immutable target identifies `browser`, `platform`, `service`, and `account`. Key caches by all four, never just profile or browser. macOS Edge can try two distinct services; each has its own target. Linux targets describe the browser credential identity even when the default lookup uses application attributes or KWallet.
+
+The callback runs before Linux `SWEET_COOKIE_*_SAFE_STORAGE_PASSWORD` overrides. `lookup()` retains existing precedence: environment override, then configured OS keyring; on macOS it queries that exact Keychain service. Repeated `lookup()` calls share one result only during that callback invocation. Returning `undefined` uses the same default lookup; returning a string overrides it. An empty string is an explicit password (rejected on macOS as before, accepted by Linux's existing empty-password schemes).
+
+A thrown or rejected callback fails the extraction without falling back to an OS prompt or another browser. Its error text is replaced with a generic diagnostic to avoid leaking a credential. OS lookup failures retain existing warnings and fallback behavior. The caller owns cache lifetime, invalidation, and any timeout on its own asynchronous work; `timeoutMs` continues to bound OS helpers.

@@ -1,3 +1,5 @@
+import type { SafeStoragePasswordResolver, SafeStorageTarget } from "../../types.js";
+import { resolveSafeStoragePassword } from "./safeStorage.js";
 import { execCapture } from "../../util/exec.js";
 
 export async function readKeychainGenericPassword(options: {
@@ -21,6 +23,8 @@ export async function readKeychainGenericPassword(options: {
 }
 
 export async function readKeychainGenericPasswordFirst(options: {
+	browser?: SafeStorageTarget["browser"];
+	resolver?: SafeStoragePasswordResolver | undefined;
 	account: string;
 	services: string[];
 	timeoutMs: number;
@@ -28,11 +32,32 @@ export async function readKeychainGenericPasswordFirst(options: {
 }): Promise<{ ok: true; password: string } | { ok: false; error: string }> {
 	let lastError: string | null = null;
 	for (const service of options.services) {
-		const r = await readKeychainGenericPassword({
-			account: options.account,
-			service,
-			timeoutMs: options.timeoutMs,
-		});
+		let result: Awaited<ReturnType<typeof readKeychainGenericPassword>> | undefined;
+		const lookup = async () => {
+			result = await readKeychainGenericPassword({
+				account: options.account,
+				service,
+				timeoutMs: options.timeoutMs,
+			});
+			return result.ok ? result.password : undefined;
+		};
+		const password =
+			options.resolver && options.browser
+				? await resolveSafeStoragePassword(
+						{
+							browser: options.browser,
+							platform: "darwin",
+							service,
+							account: options.account,
+						},
+						options.resolver,
+						lookup,
+					)
+				: await lookup();
+		const r =
+			password !== undefined
+				? { ok: true as const, password }
+				: (result ?? { ok: false as const, error: "entry missing" });
 		if (r.ok) {
 			return r;
 		}

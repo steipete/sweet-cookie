@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add caller-owned in-memory Chromium Safe Storage resolution on macOS and Linux, with per-service identities and explicit fallback/error behavior. Thanks @privatenumber. (#64)
+
 ## 0.4.6 - 2026-12-05
 
 **Highlights:** Reliable Chromium and Firefox cookie reads with large origin lists, with host-only cookie scope preserved.

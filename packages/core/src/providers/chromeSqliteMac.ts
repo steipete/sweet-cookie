@@ -1,3 +1,4 @@
+import type { SafeStoragePasswordResolver } from "../types.js";
 import { homedir } from "node:os";
 import path from "node:path";
 
@@ -69,6 +70,7 @@ export type ChromiumBrowserId = "chrome" | "brave" | "arc" | "chromium" | "dia";
 export async function getCookiesFromChromeSqliteMac(
 	options: {
 		profile?: ChromiumProfileSelector;
+		safeStoragePassword?: SafeStoragePasswordResolver;
 		includeExpired?: boolean;
 		debug?: boolean;
 		timeoutMs?: number;
@@ -95,6 +97,8 @@ export async function getCookiesFromChromeSqliteMac(
 		// `security find-generic-password` is stable and avoids any native Node keychain modules.
 		const keychain = resolveKeychainForDb(db.dbPath, options.chromiumBrowser);
 		const passwordResult = await readKeychainGenericPasswordFirst({
+			browser: keychain.account.toLowerCase() as ChromiumBrowserId,
+			resolver: options.safeStoragePassword,
 			account: keychain.account,
 			services: keychain.services,
 			timeoutMs: options.timeoutMs ?? 3_000,

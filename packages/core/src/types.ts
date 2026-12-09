@@ -51,6 +51,19 @@ export type AllProfiles = typeof ALL_PROFILES;
 export type ProfileType = string | string[] | AllProfiles;
 export type PathType = string | string[];
 
+/** Stable identity for one Chromium Safe Storage credential (not a browser profile). */
+export interface SafeStorageTarget {
+	readonly browser: "chrome" | "edge" | "brave" | "arc" | "chromium" | "dia";
+	readonly platform: "darwin" | "linux";
+	readonly service: string;
+	readonly account: string;
+}
+
+export type SafeStoragePasswordResolver = (
+	target: SafeStorageTarget,
+	lookup: () => Promise<string | undefined>,
+) => string | undefined | Promise<string | undefined>;
+
 export interface GetCookiesOptions {
 	/**
 	 * Primary URL used to derive default origin filtering.
@@ -112,6 +125,13 @@ export interface GetCookiesOptions {
 	 * Only used when `browsers` includes 'chrome'.
 	 */
 	chromiumBrowser?: "chrome" | "brave" | "arc" | "chromium" | "dia";
+	/**
+	 * Caller-owned in-memory Safe Storage resolution on macOS/Linux. Runs before
+	 * environment overrides; lookup() uses the existing environment/OS lookup.
+	 * Undefined falls back to lookup(); errors reject extraction without fallback.
+	 * Sweet Cookie never caches passwords across resolver invocations.
+	 */
+	safeStoragePassword?: SafeStoragePasswordResolver;
 	/** Include expired cookies (default: false). */
 	includeExpired?: boolean;
 	/** Timeout for OS helper calls (keychain/keyring/DPAPI). */

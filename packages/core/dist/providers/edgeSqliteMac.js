@@ -13,6 +13,8 @@ export async function getCookiesFromEdgeSqliteMac(options, origins, allowlistNam
     // On macOS, Edge stores its "Safe Storage" secret in Keychain (same scheme as Chrome).
     // `security find-generic-password` is stable and avoids any native Node keychain modules.
     const passwordResult = await readKeychainGenericPasswordFirst({
+        browser: "edge",
+        resolver: options.safeStoragePassword,
         account: "Microsoft Edge",
         services: ["Microsoft Edge Safe Storage", "Microsoft Edge"],
         timeoutMs: options.timeoutMs ?? 3_000,

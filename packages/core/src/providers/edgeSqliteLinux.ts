@@ -1,3 +1,4 @@
+import type { SafeStoragePasswordResolver } from "../types.js";
 import type { Cookie, GetCookiesResult } from "../types.js";
 import {
 	decryptChromiumAes128CbcCookieValue,
@@ -11,6 +12,7 @@ import type { ChromiumProfileSelector } from "./chromium/paths.js";
 export async function getCookiesFromEdgeSqliteLinux(
 	options: {
 		profile?: ChromiumProfileSelector;
+		safeStoragePassword?: SafeStoragePasswordResolver;
 		includeExpired?: boolean;
 		debug?: boolean;
 		timeoutMs?: number;
@@ -31,6 +33,7 @@ export async function getCookiesFromEdgeSqliteLinux(
 
 	const { password, warnings: keyringWarnings } = await getLinuxChromiumSafeStoragePassword({
 		app: "edge",
+		safeStoragePassword: options.safeStoragePassword,
 		timeoutMs: options.timeoutMs,
 	});
 

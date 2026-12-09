@@ -15,6 +15,7 @@ export async function getCookiesFromEdgeSqliteLinux(options, origins, allowlistN
     }
     const { password, warnings: keyringWarnings } = await getLinuxChromiumSafeStoragePassword({
         app: "edge",
+        safeStoragePassword: options.safeStoragePassword,
         timeoutMs: options.timeoutMs,
     });
     // Linux uses multiple schemes depending on distro/keyring availability.
