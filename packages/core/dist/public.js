@@ -60,6 +60,9 @@ export async function getCookies(options) {
         let result;
         if (browser === "chrome") {
             const chromeOptions = {};
+            if (options.safeStoragePassword !== undefined) {
+                chromeOptions.safeStoragePassword = options.safeStoragePassword;
+            }
             const chromeProfile = options.chromeProfile ?? options.profile ?? readEnv("SWEET_COOKIE_CHROME_PROFILE");
             if (options.timeoutMs !== undefined) {
                 chromeOptions.timeoutMs = options.timeoutMs;
@@ -83,6 +86,9 @@ export async function getCookies(options) {
         }
         else if (browser === "edge") {
             const edgeOptions = {};
+            if (options.safeStoragePassword !== undefined) {
+                edgeOptions.safeStoragePassword = options.safeStoragePassword;
+            }
             const edgeProfile = options.edgeProfile ??
                 options.profile ??
                 readEnv("SWEET_COOKIE_EDGE_PROFILE") ??

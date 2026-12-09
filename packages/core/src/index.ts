@@ -10,4 +10,6 @@ export type {
 	GetCookiesOptions,
 	GetCookiesResult,
 	ProfileType,
+	SafeStorageTarget,
+	SafeStoragePasswordResolver,
 } from "./types.js";

@@ -1,3 +1,4 @@
+import type { SafeStoragePasswordResolver } from "../../types.js";
 export type LinuxKeyringBackend = "gnome" | "kwallet" | "basic";
 export type LinuxKeyringApp = "chrome" | "chromium" | "edge" | "brave";
 /**
@@ -13,6 +14,7 @@ export type LinuxKeyringApp = "chrome" | "chromium" | "edge" | "brave";
 export declare function getLinuxChromiumSafeStoragePassword(options: {
     backend?: LinuxKeyringBackend;
     app: LinuxKeyringApp;
+    safeStoragePassword?: SafeStoragePasswordResolver | undefined;
     timeoutMs?: number | undefined;
 }): Promise<{
     password: string;

@@ -1,3 +1,4 @@
+import { resolveSafeStoragePassword } from "./safeStorage.js";
 import { execCapture } from "../../util/exec.js";
 export async function readKeychainGenericPassword(options) {
     const res = await execCapture("security", ["find-generic-password", "-w", "-a", options.account, "-s", options.service], { timeoutMs: options.timeoutMs });
@@ -13,11 +14,26 @@ export async function readKeychainGenericPassword(options) {
 export async function readKeychainGenericPasswordFirst(options) {
     let lastError = null;
     for (const service of options.services) {
-        const r = await readKeychainGenericPassword({
-            account: options.account,
-            service,
-            timeoutMs: options.timeoutMs,
-        });
+        let result;
+        const lookup = async () => {
+            result = await readKeychainGenericPassword({
+                account: options.account,
+                service,
+                timeoutMs: options.timeoutMs,
+            });
+            return result.ok ? result.password : undefined;
+        };
+        const password = options.resolver && options.browser
+            ? await resolveSafeStoragePassword({
+                browser: options.browser,
+                platform: "darwin",
+                service,
+                account: options.account,
+            }, options.resolver, lookup)
+            : await lookup();
+        const r = password !== undefined
+            ? { ok: true, password }
+            : (result ?? { ok: false, error: "entry missing" });
         if (r.ok) {
             return r;
         }

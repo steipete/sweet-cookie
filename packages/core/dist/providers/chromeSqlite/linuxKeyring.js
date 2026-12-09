@@ -1,3 +1,4 @@
+import { resolveSafeStoragePassword } from "../chromium/safeStorage.js";
 import { execCapture } from "../../util/exec.js";
 const LINUX_KEYRING_IDENTITIES = {
     chrome: {
@@ -39,6 +40,21 @@ export async function getLinuxChromiumSafeStoragePassword(options) {
     const warnings = [];
     const identity = LINUX_KEYRING_IDENTITIES[options.app];
     const timeoutMs = options.timeoutMs ?? 3_000;
+    if (options.safeStoragePassword) {
+        const { safeStoragePassword, ...lookupOptions } = options;
+        let lookupWarnings = [];
+        const password = await resolveSafeStoragePassword({
+            browser: options.app,
+            platform: "linux",
+            service: identity.service,
+            account: identity.account,
+        }, safeStoragePassword, async () => {
+            const result = await getLinuxChromiumSafeStoragePassword(lookupOptions);
+            lookupWarnings = result.warnings;
+            return result.password;
+        });
+        return { password: password ?? "", warnings: lookupWarnings };
+    }
     // Escape hatch: if callers already know the password (or want deterministic CI behavior),
     // they can bypass keyring probing entirely.
     const override = readEnv(identity.overrideKey);

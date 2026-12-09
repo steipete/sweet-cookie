@@ -1,3 +1,4 @@
+import type { SafeStoragePasswordResolver } from "../types.js";
 import type { Cookie, GetCookiesOptions, GetCookiesResult } from "../types.js";
 import {
 	decryptChromiumAes128CbcCookieValue,
@@ -13,6 +14,7 @@ type ChromiumBrowserId = NonNullable<GetCookiesOptions["chromiumBrowser"]>;
 export async function getCookiesFromChromeSqliteLinux(
 	options: {
 		profile?: ChromiumProfileSelector;
+		safeStoragePassword?: SafeStoragePasswordResolver;
 		includeExpired?: boolean;
 		debug?: boolean;
 		timeoutMs?: number;
@@ -38,6 +40,7 @@ export async function getCookiesFromChromeSqliteLinux(
 	for (const db of dbs) {
 		const { password, warnings: keyringWarnings } = await getLinuxChromiumSafeStoragePassword({
 			app: db.keyringApp,
+			safeStoragePassword: options.safeStoragePassword,
 			timeoutMs: options.timeoutMs,
 		});
 		warnings.push(...keyringWarnings);

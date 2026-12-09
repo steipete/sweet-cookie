@@ -1,7 +1,9 @@
+import type { SafeStoragePasswordResolver } from "../types.js";
 import type { GetCookiesResult } from "../types.js";
 import { type ChromiumProfileSelector } from "./chromium/paths.js";
 export declare function getCookiesFromEdgeSqliteMac(options: {
     profile?: ChromiumProfileSelector;
+    safeStoragePassword?: SafeStoragePasswordResolver;
     includeExpired?: boolean;
     debug?: boolean;
     timeoutMs?: number;

@@ -1,3 +1,5 @@
+import type { SafeStoragePasswordResolver } from "../../types.js";
+import { resolveSafeStoragePassword } from "../chromium/safeStorage.js";
 import { execCapture } from "../../util/exec.js";
 
 export type LinuxKeyringBackend = "gnome" | "kwallet" | "basic";
@@ -51,11 +53,31 @@ const LINUX_KEYRING_IDENTITIES: Record<
 export async function getLinuxChromiumSafeStoragePassword(options: {
 	backend?: LinuxKeyringBackend;
 	app: LinuxKeyringApp;
+	safeStoragePassword?: SafeStoragePasswordResolver | undefined;
 	timeoutMs?: number | undefined;
 }): Promise<{ password: string; warnings: string[] }> {
 	const warnings: string[] = [];
 	const identity = LINUX_KEYRING_IDENTITIES[options.app];
 	const timeoutMs = options.timeoutMs ?? 3_000;
+	if (options.safeStoragePassword) {
+		const { safeStoragePassword, ...lookupOptions } = options;
+		let lookupWarnings: string[] = [];
+		const password = await resolveSafeStoragePassword(
+			{
+				browser: options.app,
+				platform: "linux",
+				service: identity.service,
+				account: identity.account,
+			},
+			safeStoragePassword,
+			async () => {
+				const result = await getLinuxChromiumSafeStoragePassword(lookupOptions);
+				lookupWarnings = result.warnings;
+				return result.password;
+			},
+		);
+		return { password: password ?? "", warnings: lookupWarnings };
+	}
 
 	// Escape hatch: if callers already know the password (or want deterministic CI behavior),
 	// they can bypass keyring probing entirely.

@@ -1,3 +1,4 @@
+import type { SafeStoragePasswordResolver, SafeStorageTarget } from "../../types.js";
 export declare function readKeychainGenericPassword(options: {
     account: string;
     service: string;
@@ -10,6 +11,8 @@ export declare function readKeychainGenericPassword(options: {
     error: string;
 }>;
 export declare function readKeychainGenericPasswordFirst(options: {
+    browser?: SafeStorageTarget["browser"];
+    resolver?: SafeStoragePasswordResolver | undefined;
     account: string;
     services: string[];
     timeoutMs: number;
