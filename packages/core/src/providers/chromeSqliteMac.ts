@@ -1,4 +1,5 @@
 import type { SafeStoragePasswordResolver } from "../types.js";
+import type { CookieSelection } from "../util/cookieSelection.js";
 import { homedir } from "node:os";
 import path from "node:path";
 
@@ -76,7 +77,7 @@ export async function getCookiesFromChromeSqliteMac(
 		timeoutMs?: number;
 		chromiumBrowser?: ChromiumBrowserId;
 	},
-	origins: string[],
+	origins: CookieSelection,
 	allowlistNames: Set<string> | null,
 ): Promise<GetCookiesResult> {
 	const pathWarnings = new Set<string>();

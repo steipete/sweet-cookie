@@ -6,6 +6,7 @@ import { getCookiesFromSafari } from "./providers/safariBinaryCookies.js";
 import { ALL_PROFILES } from "./types.js";
 import { ALL_CHROMIUM_PROFILES } from "./providers/chromium/paths.js";
 import { normalizeOrigins } from "./util/origins.js";
+import { normalizeSubtreeDomain } from "./util/cookieSelection.js";
 const DEFAULT_BROWSERS = ["chrome", "safari", "firefox"];
 /**
  * Read cookies for a URL from one or more browser backends (and/or inline payloads).
@@ -24,12 +25,22 @@ const DEFAULT_BROWSERS = ["chrome", "safari", "firefox"];
  * - `warnings`: non-fatal diagnostics (no raw cookie values)
  */
 export async function getCookies(options) {
-    const warnings = [];
     const url = options.url;
     const origins = normalizeOrigins(url, options.origins);
     if (origins.length === 0) {
-        return { cookies: [], warnings };
+        return { cookies: [], warnings: [] };
     }
+    return collectCookies(options, origins);
+}
+/** Explicit stored-domain subtree export; cannot be combined with URL/origin selection. */
+export async function getCookiesForDomain(options) {
+    if ("url" in options || "origins" in options) {
+        throw new TypeError("domain subtree export cannot be combined with url or origins");
+    }
+    return collectCookies(options, { domain: normalizeSubtreeDomain(options.domain) });
+}
+async function collectCookies(options, origins) {
+    const warnings = [];
     const names = normalizeNames(options.names);
     let browsers;
     if (Array.isArray(options.browsers) && options.browsers.length > 0) {

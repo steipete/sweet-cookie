@@ -1,14 +1,14 @@
 import type { Cookie, GetCookiesResult } from "../types.js";
 import { tryDecodeBase64Json } from "../util/base64.js";
 import { readTextFileIfExists } from "../util/fs.js";
-import { hostMatchesCookieDomain } from "../util/hostMatch.js";
+import { type CookieSelection, cookieDomainMatcher } from "../util/cookieSelection.js";
 
 type InlineSource = { source: string; payload: string };
 type InlineCookiesResult = GetCookiesResult & { excludedUnsupportedIsolation: boolean };
 
 export async function getCookiesFromInline(
 	inline: InlineSource,
-	origins: string[],
+	origins: CookieSelection,
 	allowlistNames: Set<string> | null,
 ): Promise<InlineCookiesResult> {
 	const warnings: string[] = [];
@@ -32,7 +32,7 @@ export async function getCookiesFromInline(
 		return { cookies: [], warnings, excludedUnsupportedIsolation: false };
 	}
 
-	const hostAllow = new Set(origins.map((o) => new URL(o).hostname));
+	const matchesDomain = cookieDomainMatcher(origins);
 
 	const cookies: Cookie[] = [];
 	let isolatedCookieCount = 0;
@@ -49,9 +49,10 @@ export async function getCookiesFromInline(
 		}
 		const domain = cookie.domain ?? (cookie.url ? safeHostnameFromUrl(cookie.url) : undefined);
 		if (
-			domain &&
-			hostAllow.size > 0 &&
-			!matchesAnyHost(hostAllow, domain, cookie.hostOnly === true)
+			(!domain && !Array.isArray(origins)) ||
+			(domain &&
+				!(Array.isArray(origins) && origins.length === 0) &&
+				!matchesDomain(domain, cookie.hostOnly === true))
 		) {
 			continue;
 		}
@@ -114,15 +115,6 @@ function tryParseCookiePayload(input: string): { cookies: Cookie[] } | null {
 	} catch {
 		return null;
 	}
-}
-
-function matchesAnyHost(hosts: Set<string>, cookieDomain: string, hostOnly: boolean): boolean {
-	for (const host of hosts) {
-		if (hostMatchesCookieDomain(host, cookieDomain, hostOnly)) {
-			return true;
-		}
-	}
-	return false;
 }
 
 function safeHostnameFromUrl(url: string): string | undefined {

@@ -1,3 +1,4 @@
+import type { CookieSelection } from "../util/cookieSelection.js";
 import type { GetCookiesResult } from "../types.js";
 import type { ChromiumProfileSelector } from "./chromium/paths.js";
 export declare function getCookiesFromEdgeSqliteWindows(options: {
@@ -5,5 +6,5 @@ export declare function getCookiesFromEdgeSqliteWindows(options: {
     includeExpired?: boolean;
     debug?: boolean;
     timeoutMs?: number;
-}, origins: string[], allowlistNames: Set<string> | null): Promise<GetCookiesResult>;
+}, origins: CookieSelection, allowlistNames: Set<string> | null): Promise<GetCookiesResult>;
 //# sourceMappingURL=edgeSqliteWindows.d.ts.map

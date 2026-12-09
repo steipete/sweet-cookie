@@ -2,7 +2,7 @@ import { copyFileSync, existsSync, mkdtempSync, readdirSync, rmSync, statSync } 
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { ALL_PROFILES } from "../types.js";
-import { hostMatchesCookieDomain } from "../util/hostMatch.js";
+import { selectionHosts, cookieDomainMatcher, } from "../util/cookieSelection.js";
 import { importNodeSqlite } from "../util/nodeSqlite.js";
 import { isBunRuntime } from "../util/runtime.js";
 import { buildHostWhereClause } from "../util/sqliteHosts.js";
@@ -45,7 +45,8 @@ async function getCookiesFromFirefoxDb(dbPath, options, origins, allowlistNames)
         warnings.push(`Failed to copy Firefox cookie DB: ${error instanceof Error ? error.message : String(error)}`);
         return { cookies: [], warnings };
     }
-    const hosts = origins.map((o) => new URL(o).hostname);
+    const hosts = selectionHosts(origins);
+    const matchesDomain = cookieDomainMatcher(origins);
     const where = buildHostWhereClause(hosts, "host");
     const bunRuntime = isBunRuntime();
     const sqliteLabel = bunRuntime ? "bun:sqlite" : "node:sqlite";
@@ -82,7 +83,7 @@ async function getCookiesFromFirefoxDb(dbPath, options, origins, allowlistNames)
                 warnings.push(`bun:sqlite failed reading Firefox cookies: ${bunResult.error}`);
                 return { cookies: [], warnings };
             }
-            const cookies = collectFirefoxCookiesFromRows(bunResult.rows, options, hosts, allowlistNames, warnings);
+            const cookies = collectFirefoxCookiesFromRows(bunResult.rows, options, matchesDomain, allowlistNames, warnings);
             return { cookies: dedupeCookies(cookies), warnings };
         }
         const nodeResult = await queryFirefoxCookiesWithNodeSqlite(tempDbPath, sql);
@@ -90,7 +91,7 @@ async function getCookiesFromFirefoxDb(dbPath, options, origins, allowlistNames)
             warnings.push(`node:sqlite failed reading Firefox cookies: ${nodeResult.error}`);
             return { cookies: [], warnings };
         }
-        const cookies = collectFirefoxCookiesFromRows(nodeResult.rows, options, hosts, allowlistNames, warnings);
+        const cookies = collectFirefoxCookiesFromRows(nodeResult.rows, options, matchesDomain, allowlistNames, warnings);
         return { cookies: dedupeCookies(cookies), warnings };
     }
     finally {
@@ -129,7 +130,7 @@ async function queryFirefoxCookiesWithBunSqlite(dbPath, sql) {
         return { ok: false, error: error instanceof Error ? error.message : String(error) };
     }
 }
-function collectFirefoxCookiesFromRows(rows, options, hosts, allowlistNames, warnings) {
+function collectFirefoxCookiesFromRows(rows, options, matchesDomain, allowlistNames, warnings) {
     const now = Math.floor(Date.now() / 1000);
     const cookies = [];
     let partitionedCookieCount = 0;
@@ -144,7 +145,7 @@ function collectFirefoxCookiesFromRows(rows, options, hosts, allowlistNames, war
         if (allowlistNames && allowlistNames.size > 0 && !allowlistNames.has(name)) {
             continue;
         }
-        if (!hostMatchesAny(hosts, host)) {
+        if (!matchesDomain(host, !host.startsWith("."))) {
             continue;
         }
         const originAttributes = typeof row.originAttributes === "string" ? row.originAttributes.trim() : "";
@@ -348,11 +349,6 @@ function normalizeFirefoxSameSite(raw) {
         return "None";
     }
     return undefined;
-}
-function hostMatchesAny(hosts, cookieHost) {
-    const hostOnly = !cookieHost.startsWith(".");
-    const cookieDomain = hostOnly ? cookieHost : cookieHost.slice(1);
-    return hosts.some((host) => hostMatchesCookieDomain(host, cookieDomain, hostOnly));
 }
 function dedupeCookies(cookies, options = {}) {
     const merged = new Map();

@@ -1,4 +1,5 @@
 import type { SafeStoragePasswordResolver } from "../types.js";
+import type { CookieSelection } from "../util/cookieSelection.js";
 import type { GetCookiesResult } from "../types.js";
 import type { ChromiumProfileSelector } from "./chromium/paths.js";
 export declare function getCookiesFromEdge(options: {
@@ -7,5 +8,5 @@ export declare function getCookiesFromEdge(options: {
     timeoutMs?: number;
     includeExpired?: boolean;
     debug?: boolean;
-}, origins: string[], allowlistNames: Set<string> | null): Promise<GetCookiesResult>;
+}, origins: CookieSelection, allowlistNames: Set<string> | null): Promise<GetCookiesResult>;
 //# sourceMappingURL=edge.d.ts.map

@@ -2,7 +2,7 @@ import { copyFileSync, existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { normalizeExpiration } from "../../util/expire.js";
-import { hostMatchesCookieDomain } from "../../util/hostMatch.js";
+import { selectionHosts, cookieDomainMatcher, } from "../../util/cookieSelection.js";
 import { importNodeSqlite, supportsReadBigInts } from "../../util/nodeSqlite.js";
 import { isBunRuntime } from "../../util/runtime.js";
 import { buildHostWhereClause } from "../../util/sqliteHosts.js";
@@ -26,7 +26,7 @@ export async function getCookiesFromChromeSqliteDb(options, origins, allowlistNa
         return { cookies: [], warnings };
     }
     try {
-        const hosts = origins.map((o) => new URL(o).hostname);
+        const hosts = selectionHosts(origins);
         const where = buildHostWhereClause(hosts, "host_key");
         const metaVersion = await readChromiumMetaVersion(tempDbPath);
         // Chromium schema 24 requires verification of the host hash before removing it.
@@ -46,14 +46,14 @@ export async function getCookiesFromChromeSqliteDb(options, origins, allowlistNa
         if (options.includeExpired !== undefined) {
             collectOptions.includeExpired = options.includeExpired;
         }
-        const cookies = collectChromeCookiesFromRows(rowsResult.rows, collectOptions, hosts, allowlistNames, (encryptedValue, hostKey) => decrypt(encryptedValue, { stripHashPrefix, hostKey }), warnings);
+        const cookies = collectChromeCookiesFromRows(rowsResult.rows, collectOptions, cookieDomainMatcher(origins), allowlistNames, (encryptedValue, hostKey) => decrypt(encryptedValue, { stripHashPrefix, hostKey }), warnings);
         return { cookies: dedupeCookies(cookies), warnings };
     }
     finally {
         rmSync(tempDir, { recursive: true, force: true });
     }
 }
-function collectChromeCookiesFromRows(rows, options, hosts, allowlistNames, decrypt, warnings) {
+function collectChromeCookiesFromRows(rows, options, matchesDomain, allowlistNames, decrypt, warnings) {
     const cookies = [];
     const now = Math.floor(Date.now() / 1000);
     let warnedEncryptedType = false;
@@ -72,7 +72,7 @@ function collectChromeCookiesFromRows(rows, options, hosts, allowlistNames, decr
         if (!hostKey) {
             continue;
         }
-        if (!hostMatchesAny(hosts, hostKey)) {
+        if (!matchesDomain(hostKey, !hostKey.startsWith("."))) {
             continue;
         }
         const topFrameSiteKey = typeof row.top_frame_site_key === "string" ? row.top_frame_site_key.trim() : "";
@@ -318,11 +318,6 @@ function copySidecar(sourceDbPath, target, suffix) {
     catch {
         // ignore
     }
-}
-function hostMatchesAny(hosts, cookieHost) {
-    const hostOnly = !cookieHost.startsWith(".");
-    const cookieDomain = hostOnly ? cookieHost : cookieHost.slice(1);
-    return hosts.some((host) => hostMatchesCookieDomain(host, cookieDomain, hostOnly));
 }
 function dedupeCookies(cookies) {
     const merged = new Map();

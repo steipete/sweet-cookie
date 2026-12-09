@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -300,4 +300,29 @@ describe("safari binarycookies provider", () => {
 		);
 		expect(res.cookies).toHaveLength(0);
 	});
+});
+
+itIfDarwin.each([
+	["https://a.app.ex.com/", true, true],
+	[".a.app.ex.com", true, false],
+	[".ex.com", false, false],
+	["other.ex.com", false, true],
+])("domain subtree selects stored Safari scope %s", async (domain, included, hostOnly) => {
+	const directory = mkdtempSync(path.join(tmpdir(), "sweet-cookie-safari-subtree-"));
+	const file = path.join(directory, "Cookies.binarycookies");
+	try {
+		writeFileSync(file, buildSafariBinaryCookiesFile(domain));
+		const result = await getCookiesFromSafari(
+			{ file, includeExpired: true },
+			{ domain: "app.ex.com" },
+			null,
+		);
+		expect(result.warnings).toEqual([]);
+		expect(result.cookies.length).toBe(included ? 1 : 0);
+		if (included) {
+			expect(result.cookies[0]?.hostOnly).toBe(hostOnly);
+		}
+	} finally {
+		rmSync(directory, { recursive: true, force: true });
+	}
 });

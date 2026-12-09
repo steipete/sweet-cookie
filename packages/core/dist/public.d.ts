@@ -1,4 +1,4 @@
-import type { Cookie, CookieHeaderOptions, GetCookiesOptions, GetCookiesResult } from "./types.js";
+import type { Cookie, CookieHeaderOptions, GetCookiesOptions, GetCookiesForDomainOptions, GetCookiesResult } from "./types.js";
 /**
  * Read cookies for a URL from one or more browser backends (and/or inline payloads).
  *
@@ -16,6 +16,8 @@ import type { Cookie, CookieHeaderOptions, GetCookiesOptions, GetCookiesResult }
  * - `warnings`: non-fatal diagnostics (no raw cookie values)
  */
 export declare function getCookies(options: GetCookiesOptions): Promise<GetCookiesResult>;
+/** Explicit stored-domain subtree export; cannot be combined with URL/origin selection. */
+export declare function getCookiesForDomain(options: GetCookiesForDomainOptions): Promise<GetCookiesResult>;
 /**
  * Convert cookies to an HTTP `Cookie` header value.
  *

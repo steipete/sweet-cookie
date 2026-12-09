@@ -3,14 +3,19 @@ import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 
 import { ALL_PROFILES, type Cookie, type CookieSameSite, type GetCookiesResult } from "../types.js";
-import { hostMatchesCookieDomain } from "../util/hostMatch.js";
+import {
+	type CookieSelection,
+	type CookieDomainMatcher,
+	selectionHosts,
+	cookieDomainMatcher,
+} from "../util/cookieSelection.js";
 import { importNodeSqlite } from "../util/nodeSqlite.js";
 import { isBunRuntime } from "../util/runtime.js";
 import { buildHostWhereClause } from "../util/sqliteHosts.js";
 
 export async function getCookiesFromFirefox(
 	options: { profile?: string | typeof ALL_PROFILES; includeExpired?: boolean },
-	origins: string[],
+	origins: CookieSelection,
 	allowlistNames: Set<string> | null,
 ): Promise<GetCookiesResult> {
 	const warnings: string[] = [];
@@ -42,7 +47,7 @@ export async function getCookiesFromFirefox(
 async function getCookiesFromFirefoxDb(
 	dbPath: string,
 	options: { profile?: string; includeExpired?: boolean },
-	origins: string[],
+	origins: CookieSelection,
 	allowlistNames: Set<string> | null,
 ): Promise<GetCookiesResult> {
 	const warnings: string[] = [];
@@ -60,7 +65,8 @@ async function getCookiesFromFirefoxDb(
 		return { cookies: [], warnings };
 	}
 
-	const hosts = origins.map((o) => new URL(o).hostname);
+	const hosts = selectionHosts(origins);
+	const matchesDomain = cookieDomainMatcher(origins);
 	const where = buildHostWhereClause(hosts, "host");
 	const bunRuntime = isBunRuntime();
 	const sqliteLabel = bunRuntime ? "bun:sqlite" : "node:sqlite";
@@ -105,7 +111,7 @@ async function getCookiesFromFirefoxDb(
 			const cookies = collectFirefoxCookiesFromRows(
 				bunResult.rows,
 				options,
-				hosts,
+				matchesDomain,
 				allowlistNames,
 				warnings,
 			);
@@ -120,7 +126,7 @@ async function getCookiesFromFirefoxDb(
 		const cookies = collectFirefoxCookiesFromRows(
 			nodeResult.rows,
 			options,
-			hosts,
+			matchesDomain,
 			allowlistNames,
 			warnings,
 		);
@@ -183,7 +189,7 @@ async function queryFirefoxCookiesWithBunSqlite(
 function collectFirefoxCookiesFromRows(
 	rows: FirefoxRow[],
 	options: { profile?: string; includeExpired?: boolean },
-	hosts: string[],
+	matchesDomain: CookieDomainMatcher,
 	allowlistNames: Set<string> | null,
 	warnings: string[],
 ): Cookie[] {
@@ -203,7 +209,7 @@ function collectFirefoxCookiesFromRows(
 		if (allowlistNames && allowlistNames.size > 0 && !allowlistNames.has(name)) {
 			continue;
 		}
-		if (!hostMatchesAny(hosts, host)) {
+		if (!matchesDomain(host, !host.startsWith("."))) {
 			continue;
 		}
 		const originAttributes =
@@ -436,12 +442,6 @@ function normalizeFirefoxSameSite(raw?: string): CookieSameSite | undefined {
 		return "None";
 	}
 	return undefined;
-}
-
-function hostMatchesAny(hosts: string[], cookieHost: string): boolean {
-	const hostOnly = !cookieHost.startsWith(".");
-	const cookieDomain = hostOnly ? cookieHost : cookieHost.slice(1);
-	return hosts.some((host) => hostMatchesCookieDomain(host, cookieDomain, hostOnly));
 }
 
 function dedupeCookies(cookies: Cookie[], options: { includeProfile?: boolean } = {}): Cookie[] {

@@ -1,4 +1,5 @@
 import path from "node:path";
+import type { CookieSelection } from "../util/cookieSelection.js";
 
 import type { Cookie, GetCookiesResult } from "../types.js";
 import { decryptChromiumAes256GcmCookieValue } from "./chromeSqlite/crypto.js";
@@ -14,7 +15,7 @@ export async function getCookiesFromEdgeSqliteWindows(
 		debug?: boolean;
 		timeoutMs?: number;
 	},
-	origins: string[],
+	origins: CookieSelection,
 	allowlistNames: Set<string> | null,
 ): Promise<GetCookiesResult> {
 	const resolveArgs: Parameters<typeof resolveChromiumPathsWindowsAll>[0] = {

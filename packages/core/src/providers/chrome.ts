@@ -1,4 +1,5 @@
 import type { SafeStoragePasswordResolver } from "../types.js";
+import type { CookieSelection } from "../util/cookieSelection.js";
 import type { Cookie, GetCookiesResult } from "../types.js";
 import { getCookiesFromChromeSqliteLinux } from "./chromeSqliteLinux.js";
 import type { ChromiumBrowserId } from "./chromeSqliteMac.js";
@@ -15,7 +16,7 @@ export async function getCookiesFromChrome(
 		debug?: boolean;
 		chromiumBrowser?: ChromiumBrowserId;
 	},
-	origins: string[],
+	origins: CookieSelection,
 	allowlistNames: Set<string> | null,
 ): Promise<GetCookiesResult> {
 	const warnings: string[] = [];
