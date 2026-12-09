@@ -1,4 +1,5 @@
 import type { SafeStoragePasswordResolver } from "../types.js";
+import type { CookieSelection } from "../util/cookieSelection.js";
 import type { Cookie, GetCookiesResult } from "../types.js";
 import type { ChromiumProfileSelector } from "./chromium/paths.js";
 import { getCookiesFromEdgeSqliteLinux } from "./edgeSqliteLinux.js";
@@ -13,7 +14,7 @@ export async function getCookiesFromEdge(
 		includeExpired?: boolean;
 		debug?: boolean;
 	},
-	origins: string[],
+	origins: CookieSelection,
 	allowlistNames: Set<string> | null,
 ): Promise<GetCookiesResult> {
 	const warnings: string[] = [];

@@ -3,13 +3,13 @@ import { homedir } from "node:os";
 import path from "node:path";
 
 import type { Cookie, GetCookiesResult } from "../types.js";
-import { hostMatchesCookieDomain } from "../util/hostMatch.js";
+import { type CookieSelection, cookieDomainMatcher } from "../util/cookieSelection.js";
 
 const MAC_EPOCH_DELTA_SECONDS = 978_307_200;
 
 export async function getCookiesFromSafari(
 	options: { includeExpired?: boolean; file?: string },
-	origins: string[],
+	origins: CookieSelection,
 	allowlistNames: Set<string> | null,
 ): Promise<GetCookiesResult> {
 	const warnings: string[] = [];
@@ -23,7 +23,7 @@ export async function getCookiesFromSafari(
 		return { cookies: [], warnings };
 	}
 
-	const hosts = origins.map((o) => new URL(o).hostname);
+	const matchesDomain = cookieDomainMatcher(origins);
 	const now = Math.floor(Date.now() / 1000);
 
 	try {
@@ -43,7 +43,7 @@ export async function getCookiesFromSafari(
 			if (!domain) {
 				continue;
 			}
-			if (!hosts.some((host) => hostMatchesCookieDomain(host, domain, cookie.hostOnly === true))) {
+			if (!matchesDomain(domain, cookie.hostOnly === true)) {
 				continue;
 			}
 			if (!options.includeExpired && cookie.expires && cookie.expires < now) {

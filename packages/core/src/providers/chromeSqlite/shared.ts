@@ -4,7 +4,12 @@ import path from "node:path";
 
 import type { BrowserName, Cookie, CookieSameSite, GetCookiesResult } from "../../types.js";
 import { normalizeExpiration } from "../../util/expire.js";
-import { hostMatchesCookieDomain } from "../../util/hostMatch.js";
+import {
+	type CookieSelection,
+	type CookieDomainMatcher,
+	selectionHosts,
+	cookieDomainMatcher,
+} from "../../util/cookieSelection.js";
 import { importNodeSqlite, supportsReadBigInts } from "../../util/nodeSqlite.js";
 import { isBunRuntime } from "../../util/runtime.js";
 import { buildHostWhereClause } from "../../util/sqliteHosts.js";
@@ -32,7 +37,7 @@ export async function getCookiesFromChromeSqliteDb(
 		debug?: boolean;
 		browser?: BrowserName;
 	},
-	origins: string[],
+	origins: CookieSelection,
 	allowlistNames: Set<string> | null,
 	decrypt: (
 		encryptedValue: Uint8Array,
@@ -60,7 +65,7 @@ export async function getCookiesFromChromeSqliteDb(
 	}
 
 	try {
-		const hosts = origins.map((o) => new URL(o).hostname);
+		const hosts = selectionHosts(origins);
 		const where = buildHostWhereClause(hosts, "host_key");
 
 		const metaVersion = await readChromiumMetaVersion(tempDbPath);
@@ -92,7 +97,7 @@ export async function getCookiesFromChromeSqliteDb(
 		const cookies = collectChromeCookiesFromRows(
 			rowsResult.rows,
 			collectOptions,
-			hosts,
+			cookieDomainMatcher(origins),
 			allowlistNames,
 			(encryptedValue, hostKey) => decrypt(encryptedValue, { stripHashPrefix, hostKey }),
 			warnings,
@@ -107,7 +112,7 @@ export async function getCookiesFromChromeSqliteDb(
 function collectChromeCookiesFromRows(
 	rows: ChromeRow[],
 	options: { profile?: string; storeId?: string; includeExpired?: boolean; browser?: BrowserName },
-	hosts: string[],
+	matchesDomain: CookieDomainMatcher,
 	allowlistNames: Set<string> | null,
 	decrypt: (encryptedValue: Uint8Array, hostKey: string) => string | null,
 	warnings: string[],
@@ -132,7 +137,7 @@ function collectChromeCookiesFromRows(
 		if (!hostKey) {
 			continue;
 		}
-		if (!hostMatchesAny(hosts, hostKey)) {
+		if (!matchesDomain(hostKey, !hostKey.startsWith("."))) {
 			continue;
 		}
 		const topFrameSiteKey =
@@ -415,12 +420,6 @@ function copySidecar(sourceDbPath: string, target: string, suffix: "-wal" | "-sh
 	} catch {
 		// ignore
 	}
-}
-
-function hostMatchesAny(hosts: string[], cookieHost: string): boolean {
-	const hostOnly = !cookieHost.startsWith(".");
-	const cookieDomain = hostOnly ? cookieHost : cookieHost.slice(1);
-	return hosts.some((host) => hostMatchesCookieDomain(host, cookieDomain, hostOnly));
 }
 
 function dedupeCookies(cookies: Cookie[]): Cookie[] {

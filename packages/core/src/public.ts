@@ -10,11 +10,13 @@ import type {
 	Cookie,
 	CookieHeaderOptions,
 	GetCookiesOptions,
+	GetCookiesForDomainOptions,
 	GetCookiesResult,
 	PathType,
 	ProfileType,
 } from "./types.js";
 import { normalizeOrigins } from "./util/origins.js";
+import { normalizeSubtreeDomain, type CookieSelection } from "./util/cookieSelection.js";
 
 const DEFAULT_BROWSERS: BrowserName[] = ["chrome", "safari", "firefox"];
 
@@ -35,12 +37,29 @@ const DEFAULT_BROWSERS: BrowserName[] = ["chrome", "safari", "firefox"];
  * - `warnings`: non-fatal diagnostics (no raw cookie values)
  */
 export async function getCookies(options: GetCookiesOptions): Promise<GetCookiesResult> {
-	const warnings: string[] = [];
 	const url = options.url;
 	const origins = normalizeOrigins(url, options.origins);
 	if (origins.length === 0) {
-		return { cookies: [], warnings };
+		return { cookies: [], warnings: [] };
 	}
+	return collectCookies(options, origins);
+}
+
+/** Explicit stored-domain subtree export; cannot be combined with URL/origin selection. */
+export async function getCookiesForDomain(
+	options: GetCookiesForDomainOptions,
+): Promise<GetCookiesResult> {
+	if ("url" in options || "origins" in options) {
+		throw new TypeError("domain subtree export cannot be combined with url or origins");
+	}
+	return collectCookies(options, { domain: normalizeSubtreeDomain(options.domain) });
+}
+
+async function collectCookies(
+	options: Omit<GetCookiesOptions, "url" | "origins">,
+	origins: CookieSelection,
+): Promise<GetCookiesResult> {
+	const warnings: string[] = [];
 	const names = normalizeNames(options.names);
 	let browsers: BrowserName[];
 	if (Array.isArray(options.browsers) && options.browsers.length > 0) {
@@ -314,7 +333,7 @@ function normalizeNames(names?: string[]): Set<string> | null {
 }
 
 async function resolveInlineSources(
-	options: GetCookiesOptions,
+	options: Omit<GetCookiesOptions, "url" | "origins">,
 ): Promise<Array<{ source: string; payload: string }>> {
 	const sources: Array<{ source: string; payload: string }> = [];
 	if (options.inlineCookiesJson) {

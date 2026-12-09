@@ -236,3 +236,20 @@ The immutable target identifies `browser`, `platform`, `service`, and `account`.
 The callback runs before Linux `SWEET_COOKIE_*_SAFE_STORAGE_PASSWORD` overrides. `lookup()` retains existing precedence: environment override, then configured OS keyring; on macOS it queries that exact Keychain service. Repeated `lookup()` calls share one result only during that callback invocation. Returning `undefined` uses the same default lookup; returning a string overrides it. An empty string is an explicit password (rejected on macOS as before, accepted by Linux's existing empty-password schemes).
 
 A thrown or rejected callback fails the extraction without falling back to an OS prompt or another browser. Its error text is replaced with a generic diagnostic to avoid leaking a credential. OS lookup failures retain existing warnings and fallback behavior. The caller owns cache lifetime, invalidation, and any timeout on its own asynchronous work; `timeoutMs` continues to bound OS helpers.
+
+### Export a stored domain subtree
+
+`getCookiesForDomain` explicitly selects cookies stored on a hostname and its descendants, including host-only cookies on child hosts:
+
+```ts
+import { getCookiesForDomain } from "@steipete/sweet-cookie";
+
+const { cookies, warnings } = await getCookiesForDomain({
+	domain: "app.example.com",
+	browsers: ["chrome"],
+});
+```
+
+The selector is a hostname, not a URL or wildcard. Case, an optional leading dot and a trailing dot are normalized; Unicode hostnames are converted to ASCII. Parent domains (`example.com`), siblings and unrelated suffixes are excluded. Each result retains its original domain, host-only flag, path and other attributes: a child cookie is never rewritten to the parent domain. This is an export selection, not a claim that every result belongs in one HTTP Cookie header.
+
+This separate API rejects `url` and `origins` even when supplied by JavaScript. Existing `getCookies({ url, origins })` matching is unchanged. Browser/profile, names, expiration, credentials and merge/first options retain their existing behavior; partitioned/container cookies remain excluded. Inline cookies must have a domain or valid URL to enter a subtree export.

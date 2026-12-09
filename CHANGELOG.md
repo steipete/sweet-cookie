@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add explicit stored-domain subtree export with original cookie scopes preserved and parent domains excluded. Thanks @privatenumber. (#73)
+
 - Add caller-owned in-memory Chromium Safe Storage resolution on macOS and Linux, with per-service identities and explicit fallback/error behavior. Thanks @privatenumber. (#64)
 
 ## 0.4.6 - 2026-12-05

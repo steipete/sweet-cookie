@@ -149,6 +149,12 @@ export interface GetCookiesResult {
      */
     warnings: string[];
 }
+/** Export cookies stored on a domain or its descendants, preserving their original scope. */
+export type GetCookiesForDomainOptions = Omit<GetCookiesOptions, "url" | "origins"> & {
+    domain: string;
+    url?: never;
+    origins?: never;
+};
 export interface CookieHeaderOptions {
     /** If true, keeps the first cookie value per name and drops duplicates. */
     dedupeByName?: boolean;

@@ -1,4 +1,5 @@
 import type { SafeStoragePasswordResolver } from "../types.js";
+import type { CookieSelection } from "../util/cookieSelection.js";
 import type { Cookie, GetCookiesOptions, GetCookiesResult } from "../types.js";
 import {
 	decryptChromiumAes128CbcCookieValue,
@@ -20,7 +21,7 @@ export async function getCookiesFromChromeSqliteLinux(
 		timeoutMs?: number;
 		chromiumBrowser?: ChromiumBrowserId;
 	},
-	origins: string[],
+	origins: CookieSelection,
 	allowlistNames: Set<string> | null,
 ): Promise<GetCookiesResult> {
 	const args: Parameters<typeof resolveLinuxChromiumCookiesDbs>[0] = {};
