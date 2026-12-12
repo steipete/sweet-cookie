@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Decrypt macOS Chromium and Edge v11 cookies from custom data directories with their pepper-salted key, preserving v10 cookies and host binding verification. Thanks @privatenumber. (#80)
+- Development: refresh compatible Node and Chrome types, Vite, lint, and formatting tooling while preserving runtime floors.
+
 ## 0.5.0 - 2026-12-09
 
 **Highlights:** Export stored-domain subtrees with original cookie scopes and supply caller-owned Chromium Safe Storage resolution on macOS and Linux.

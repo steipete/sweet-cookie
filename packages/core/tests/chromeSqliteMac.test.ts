@@ -93,7 +93,7 @@ function encryptChromeCookieValueMac(plaintext: string, password: string): Buffe
 	const padded = Buffer.concat([data, Buffer.alloc(paddingSize, paddingSize)]);
 	const encrypted = Buffer.concat([cipher.update(padded), cipher.final()]);
 
-	return Buffer.concat([Buffer.from("v11", "utf8"), encrypted]);
+	return Buffer.concat([Buffer.from("v10", "utf8"), encrypted]);
 }
 
 describe("chrome sqlite (mac) provider", () => {

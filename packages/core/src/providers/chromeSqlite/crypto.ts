@@ -12,11 +12,12 @@ export function getChromiumEncryptedValuePrefix(encryptedValue: Uint8Array): str
 
 export function deriveAes128CbcKeyFromPassword(
 	password: string,
-	options: { iterations: number },
+	options: { iterations: number; salt?: string },
 ): Buffer {
-	// Chromium derives the AES-128-CBC key from "Chrome Safe Storage" using PBKDF2.
-	// The salt/length/digest are fixed by Chromium ("saltysalt", 16 bytes, sha1).
-	return pbkdf2Sync(password, "saltysalt", options.iterations, 16, "sha1");
+	// Chromium derives the AES-128-CBC key from "Chrome Safe Storage" using PBKDF2
+	// (16 bytes, sha1). Default salt is "saltysalt"; macOS v11 uses "pepper" for
+	// non-default user data directories.
+	return pbkdf2Sync(password, options.salt ?? "saltysalt", options.iterations, 16, "sha1");
 }
 
 export function decryptChromiumAes128CbcCookieValue(

@@ -1,6 +1,6 @@
 import { homedir } from "node:os";
 import path from "node:path";
-import { decryptChromiumAes128CbcCookieValue, deriveAes128CbcKeyFromPassword, } from "./chromeSqlite/crypto.js";
+import { decryptChromiumAes128CbcCookieValue, deriveAes128CbcKeyFromPassword, getChromiumEncryptedValuePrefix, } from "./chromeSqlite/crypto.js";
 import { getCookiesFromChromeSqliteDb } from "./chromeSqlite/shared.js";
 import { readKeychainGenericPasswordFirst } from "./chromium/macosKeychain.js";
 import { resolveCookiesDbsFromProfileOrRoots, } from "./chromium/paths.js";
@@ -29,12 +29,20 @@ export async function getCookiesFromEdgeSqliteMac(options, origins, allowlistNam
         warnings.push("macOS Keychain returned an empty Microsoft Edge Safe Storage password.");
         return { cookies: [], warnings };
     }
-    // Chromium uses PBKDF2(password, "saltysalt", 1003, 16, sha1) for AES-128-CBC cookie values on macOS.
-    const key = deriveAes128CbcKeyFromPassword(edgePassword, { iterations: 1003 });
-    const decrypt = (encryptedValue, opts) => decryptChromiumAes128CbcCookieValue(encryptedValue, [key], {
-        ...opts,
-        treatUnknownPrefixAsPlaintext: true,
+    // Chromium on macOS derives the v10 AES-128-CBC key with salt "saltysalt"
+    // and the v11 key (non-default user data directories since Chrome 158) with salt "pepper".
+    const v10Key = deriveAes128CbcKeyFromPassword(edgePassword, { iterations: 1003 });
+    const v11Key = deriveAes128CbcKeyFromPassword(edgePassword, {
+        iterations: 1003,
+        salt: "pepper",
     });
+    const decrypt = (encryptedValue, opts) => {
+        const keys = getChromiumEncryptedValuePrefix(encryptedValue) === "v11" ? [v11Key] : [v10Key];
+        return decryptChromiumAes128CbcCookieValue(encryptedValue, keys, {
+            ...opts,
+            treatUnknownPrefixAsPlaintext: true,
+        });
+    };
     const cookies = [];
     for (const db of dbs) {
         const dbOptions = { dbPath: db.dbPath, browser: "edge" };

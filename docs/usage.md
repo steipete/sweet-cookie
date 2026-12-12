@@ -214,6 +214,8 @@ The JSON schema and extension behavior are documented in the [cookie extraction 
 
 ### Caller-owned Safe Storage resolution
 
+On macOS, Chromium and Edge v11 cookies from custom user data directories use the `pepper` salt introduced by Chromium 158; v10 cookies retain `saltysalt`. Sweet Cookie selects the key from the cookie version and preserves host binding checks for both formats.
+
 On macOS and Linux, `safeStoragePassword(target, lookup)` lets library callers supply a Chromium Safe Storage password or retain one in their own in-memory cache. It is not used for Windows, Firefox, Safari, or successful inline reads. No password cache is owned by Sweet Cookie, and no password is written to the environment or disk.
 
 ```ts
