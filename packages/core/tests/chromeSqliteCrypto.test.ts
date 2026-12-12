@@ -48,6 +48,37 @@ describe("chromium cookie crypto", () => {
 		).toBeNull();
 	});
 
+	it("derives AES-128-CBC keys with a custom salt", () => {
+		const defaultKey = deriveAes128CbcKeyFromPassword("pw", { iterations: 1003 });
+		const pepperKey = deriveAes128CbcKeyFromPassword("pw", { iterations: 1003, salt: "pepper" });
+		expect(pepperKey.equals(defaultKey)).toBe(false);
+
+		const iv = Buffer.alloc(16, 0x20);
+		const plaintext = Buffer.concat([
+			createHash("sha256").update(".example.com").digest(),
+			Buffer.from("v11-value", "utf8"),
+		]);
+		const cipher = createCipheriv("aes-128-cbc", pepperKey, iv);
+		const ciphertext = Buffer.concat([cipher.update(plaintext), cipher.final()]);
+		const encryptedValue = Buffer.concat([Buffer.from("v11", "utf8"), ciphertext]);
+
+		expect(
+			decryptChromiumAes128CbcCookieValue(encryptedValue, [defaultKey], {
+				stripHashPrefix: true,
+				hostKey: ".example.com",
+				treatUnknownPrefixAsPlaintext: false,
+			}),
+		).toBeNull();
+
+		expect(
+			decryptChromiumAes128CbcCookieValue(encryptedValue, [pepperKey], {
+				stripHashPrefix: true,
+				hostKey: ".example.com",
+				treatUnknownPrefixAsPlaintext: false,
+			}),
+		).toBe("v11-value");
+	});
+
 	it("tries multiple AES-128-CBC keys (strict UTF-8 decode)", () => {
 		const correctKey = deriveAes128CbcKeyFromPassword("pw", { iterations: 1 });
 		const wrongKey = deriveAes128CbcKeyFromPassword("wrong", { iterations: 1 });

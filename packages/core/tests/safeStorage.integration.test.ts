@@ -31,7 +31,7 @@ itIfSupported(
 			);
 			const cipher = createCipheriv("aes-128-cbc", key, Buffer.alloc(16, 0x20));
 			const encrypted = Buffer.concat([
-				Buffer.from("v11"),
+				Buffer.from(process.platform === "darwin" ? "v10" : "v11"),
 				cipher.update("synthetic-value"),
 				cipher.final(),
 			]);

@@ -1,6 +1,7 @@
 export declare function getChromiumEncryptedValuePrefix(encryptedValue: Uint8Array): string | null;
 export declare function deriveAes128CbcKeyFromPassword(password: string, options: {
     iterations: number;
+    salt?: string;
 }): Buffer;
 export declare function decryptChromiumAes128CbcCookieValue(encryptedValue: Uint8Array, keyCandidates: readonly Buffer[], options: {
     stripHashPrefix: boolean;

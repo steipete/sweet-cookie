@@ -14,8 +14,10 @@ function encryptChromeCookieValueMac(options: {
 	stripHashPrefix: boolean;
 	hostKey?: string;
 	value: string;
+	prefix?: "v10" | "v11";
+	salt?: string;
 }): Buffer {
-	const key = pbkdf2Sync(options.password, "saltysalt", 1003, 16, "sha1");
+	const key = pbkdf2Sync(options.password, options.salt ?? "saltysalt", 1003, 16, "sha1");
 	const iv = Buffer.alloc(16, 0x20);
 	const cipher = createCipheriv("aes-128-cbc", key, iv);
 	cipher.setAutoPadding(false);
@@ -33,7 +35,7 @@ function encryptChromeCookieValueMac(options: {
 	const padded = Buffer.concat([payload, Buffer.alloc(paddingSize, paddingSize)]);
 
 	const encrypted = Buffer.concat([cipher.update(padded), cipher.final()]);
-	return Buffer.concat([Buffer.from("v11", "utf8"), encrypted]);
+	return Buffer.concat([Buffer.from(options.prefix ?? "v10", "utf8"), encrypted]);
 }
 
 async function createChromiumCookiesDb(options: {
@@ -91,7 +93,7 @@ function writeShim(
 }
 
 describeIfDarwin("chrome sqlite (mac) integration", () => {
-	it("decrypts v11 cookies from a real sqlite DB", async () => {
+	it("decrypts v10 cookies from a real sqlite DB", async () => {
 		vi.resetModules();
 
 		const dir = mkdtempSync(path.join(tmpdir(), "sweet-cookie-mac-it-"));
@@ -223,4 +225,77 @@ describeIfDarwin("chrome sqlite (mac) integration", () => {
 			]);
 		},
 	);
+
+	it("decrypts v11 pepper-salted and v10 saltysalt-salted cookies from a real sqlite DB", async () => {
+		vi.resetModules();
+
+		const dir = mkdtempSync(path.join(tmpdir(), "sweet-cookie-mac-v11-pepper-"));
+		const binDir = path.join(dir, "bin");
+		const dbPath = path.join(dir, "Cookies");
+
+		const password = `pw-${randomBytes(8).toString("hex")}`;
+		writeShim(binDir, "security", { stdout: `${password}\n`, exitCode: 0 });
+		vi.stubEnv("PATH", [binDir, process.env.PATH ?? ""].filter(Boolean).join(path.delimiter));
+
+		await createChromiumCookiesDb({
+			dbPath,
+			metaVersion: 24,
+			rows: [
+				{
+					host_key: ".example.com",
+					name: "sid_v11",
+					value: "",
+					encrypted_value: encryptChromeCookieValueMac({
+						password,
+						stripHashPrefix: true,
+						prefix: "v11",
+						salt: "pepper",
+						value: "custom-dir-value",
+					}),
+				},
+				{
+					host_key: ".example.com",
+					name: "sid_v10",
+					value: "",
+					encrypted_value: encryptChromeCookieValueMac({
+						password,
+						stripHashPrefix: true,
+						prefix: "v10",
+						salt: "saltysalt",
+						value: "default-dir-value",
+					}),
+				},
+				{
+					host_key: ".example.com",
+					name: "wrong_v11_salt",
+					value: "",
+					encrypted_value: encryptChromeCookieValueMac({
+						password,
+						stripHashPrefix: true,
+						prefix: "v11",
+						salt: "saltysalt",
+						value: "must-not-be-returned",
+					}),
+				},
+			],
+		});
+
+		const { getCookiesFromChromeSqliteMac } = await import("../src/providers/chromeSqliteMac.js");
+		const res = await getCookiesFromChromeSqliteMac(
+			{
+				profile: dbPath,
+				includeExpired: true,
+			},
+			["https://example.com/"],
+			null,
+		);
+
+		expect(res.warnings).toEqual([
+			"1 Chromium cookie(s) could not be decrypted or failed host binding verification.",
+		]);
+		expect(res.cookies).toEqual([
+			expect.objectContaining({ name: "sid_v11", value: "custom-dir-value" }),
+			expect.objectContaining({ name: "sid_v10", value: "default-dir-value" }),
+		]);
+	});
 });
