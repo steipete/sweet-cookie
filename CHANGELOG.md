@@ -2,9 +2,13 @@
 
 ## Unreleased
 
+## 0.5.1 - 2026-12-21
+
+**Highlights:** Fix macOS Chromium and Edge cookie reads in custom data directories, prevent the extension preview from exposing partial cookie values, and preserve application warning handlers.
+
+- Decrypt macOS Chromium and Edge v11 cookies from custom data directories with their pepper-salted key, preserving v10 cookies and host binding verification. Thanks @privatenumber. (#80)
 - Mask the entire value of every cookie in the extension preview, including long values.
 - Restore the application's warning handler after concurrent SQLite imports and preserve handlers installed during loading.
-- Decrypt macOS Chromium and Edge v11 cookies from custom data directories with their pepper-salted key, preserving v10 cookies and host binding verification. Thanks @privatenumber. (#80)
 - Development: refresh compatible Node and Chrome types, Vite, lint, and formatting tooling while preserving runtime floors.
 
 ## 0.5.0 - 2026-12-09
