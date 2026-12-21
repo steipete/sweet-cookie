@@ -1,4 +1,4 @@
-# Sweet Cookie 🍪 — Browser cookies, without the native-addon crumbs
+# Sweet Cookie
 
 [![CI](https://img.shields.io/github/actions/workflow/status/steipete/sweet-cookie/ci.yml?branch=main&style=flat-square&label=ci)](https://github.com/steipete/sweet-cookie/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/@steipete/sweet-cookie?style=flat-square)](https://www.npmjs.com/package/@steipete/sweet-cookie)
@@ -117,7 +117,7 @@ The extension requests host access when you export, runs only after a user actio
 
 ## Development
 
-Repository development requires Node.js 22.13 or newer and pnpm 11.27.
+Repository development requires Node.js 22.13 or newer and pnpm 12.30.1.
 
 CI checks Linux, Windows, and macOS 27 on the Apple Silicon `xcode-27` runner.
 

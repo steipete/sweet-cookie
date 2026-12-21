@@ -36,7 +36,7 @@ jobs:
       strict-checks: true
       node-version: "24"
       package-manager: pnpm
-      package-manager-version: "11.27.1"
+      package-manager-version: "12.30.1"
       package-dirs: '["packages/core"]'
       test-command: pnpm check && pnpm test
       build-command: pnpm build
