@@ -31,7 +31,7 @@ Node.js 22 or newer is required. The library also supports Bun through `bun:sqli
 
 ## Quick start
 
-Inline cookies are deterministic and work on every supported platform. Sweet Cookie filters them to the requested URL and returns before reading local browser databases.
+The example below uses a synthetic inline payload. Sweet Cookie returns before consulting local profiles when at least one inline cookie matches. An empty or nonmatching payload can fall through to local sources.
 
 ```ts
 import { getCookies, toCookieHeader } from "@steipete/sweet-cookie";
@@ -42,20 +42,6 @@ const { cookies } = await getCookies({
 });
 
 console.log(toCookieHeader(cookies)); // session=demo
-```
-
-For a local browser profile, omit the inline payload and choose one or more backends:
-
-```ts
-import { getCookies } from "@steipete/sweet-cookie";
-
-const { cookies, warnings } = await getCookies({
-	url: "https://example.com/",
-	names: ["session", "csrf"],
-	browsers: ["chrome", "firefox"],
-});
-
-for (const warning of warnings) console.warn(warning);
 ```
 
 ## Sources and browser support
@@ -78,16 +64,6 @@ See the [usage guide](docs/usage.md) for source ordering, profile selection, env
 
 Profile selectors accept a display name, profile directory, or cookie database path. Arrays read several selected profiles; `ALL_PROFILES` discovers every local profile supported by that backend.
 
-```ts
-import { ALL_PROFILES, getCookies } from "@steipete/sweet-cookie";
-
-const { cookies } = await getCookies({
-	url: "https://example.com/",
-	browsers: ["chrome"],
-	chromeProfile: ALL_PROFILES,
-});
-```
-
 Chrome and Edge use their default profile when no selector is provided. Firefox prefers `default-release`; Safari has a cookie-file override rather than a profile selector.
 
 On Linux, the Chrome backend searches native and Flatpak Google Chrome roots by default. Set `chromiumBrowser` to target native or container roots for Chromium or Brave. Firefox searches its native, Snap, and Flatpak profile roots.
@@ -106,7 +82,7 @@ The Chrome Manifest V3 extension in [`apps/extension`](apps/extension) exports c
 
 Build the extension and load the generated `apps/extension/dist` directory in Chrome; the source directory is not loadable as-is. Follow the [build and loading instructions](docs/usage.md#build-and-load-in-chrome).
 
-The extension requests host access when you export, runs only after a user action, makes no network requests, and stores no cookie values. Its payload is accepted directly through `inlineCookiesJson`, `inlineCookiesBase64`, or `inlineCookiesFile`. See the [extension and payload specification](docs/spec.md).
+The extension requests host access when you export. Its preview shows names and domain counts with a fixed mask for every value. The export itself contains sensitive values. Keep it private. Its payload is accepted directly through `inlineCookiesJson`, `inlineCookiesBase64`, or `inlineCookiesFile`. See the [extension and payload specification](docs/spec.md).
 
 ## Reference
 

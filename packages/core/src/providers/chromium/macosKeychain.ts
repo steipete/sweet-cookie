@@ -2,7 +2,7 @@ import type { SafeStoragePasswordResolver, SafeStorageTarget } from "../../types
 import { resolveSafeStoragePassword } from "./safeStorage.js";
 import { execCapture } from "../../util/exec.js";
 
-export async function readKeychainGenericPassword(options: {
+async function readKeychainGenericPassword(options: {
 	account: string;
 	service: string;
 	timeoutMs: number;

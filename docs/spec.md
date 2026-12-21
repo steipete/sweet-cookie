@@ -154,7 +154,7 @@ Popup UX (actual):
 - `Copy JSON`, `Copy base64`, `Download`
 - Preview area:
   - before export: config summary (`origins`, allowlist count, ready state)
-  - after export: cookie count, top domains, redacted sample values
+  - after export: cookie count, top domains and up to six sample names with the same fixed mask for every value
 
 Defaults:
 

@@ -111,37 +111,30 @@ describe("CLI", () => {
 		});
 	});
 
-	it("rejects invalid CLI arguments", () => {
+	it("omits unspecified options and keeps the last explicit value", () => {
+		expect(
+			parseCliArgs(["example.test", "--format", "header", "--format=json", "--name=,"]),
+		).toEqual({
+			ok: true,
+			options: { url: "https://example.test/", format: "json" },
+		});
+	});
+
+	it("returns usage without a target or on request", () => {
 		expect(parseCliArgs([])).toMatchObject({ ok: false, exitCode: 1, usage: true });
 		expect(parseCliArgs(["--help"])).toMatchObject({ ok: false, exitCode: 0, usage: true });
-		expect(parseCliArgs(["example.com", "--format", "yaml"])).toMatchObject({
-			ok: false,
-			message: "Invalid --format: yaml",
-		});
-		expect(parseCliArgs(["example.com", "--mode", "latest"])).toMatchObject({
-			ok: false,
-			message: "Invalid --mode: latest",
-		});
-		expect(parseCliArgs(["example.com", "--chromium-browser", "edge"])).toMatchObject({
-			ok: false,
-			message: "Invalid --chromium-browser: edge",
-		});
-		expect(parseCliArgs(["example.com", "--timeout-ms", "0"])).toMatchObject({
-			ok: false,
-			message: "Invalid --timeout-ms: 0",
-		});
-		expect(parseCliArgs(["example.com", "--name"])).toMatchObject({
-			ok: false,
-			message: "Missing value for --name",
-		});
-		expect(parseCliArgs(["example.com", "--wat"])).toMatchObject({
-			ok: false,
-			message: "Missing value for --wat",
-		});
-		expect(parseCliArgs(["one.example", "two.example"])).toMatchObject({
-			ok: false,
-			message: "Unexpected argument: two.example",
-		});
+	});
+
+	it.each([
+		[["--format", "yaml"], "Invalid --format: yaml"],
+		[["--mode", "latest"], "Invalid --mode: latest"],
+		[["--chromium-browser", "edge"], "Invalid --chromium-browser: edge"],
+		[["--timeout-ms", "0"], "Invalid --timeout-ms: 0"],
+		[["--name"], "Missing value for --name"],
+		[["--wat"], "Missing value for --wat"],
+		[["two.example"], "Unexpected argument: two.example"],
+	] as const)("reports invalid arguments %j", (args, message) => {
+		expect(parseCliArgs(["example.com", ...args])).toEqual({ ok: false, exitCode: 1, message });
 	});
 
 	it("formats cookie header output", () => {

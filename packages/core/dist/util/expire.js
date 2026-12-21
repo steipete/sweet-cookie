@@ -1,11 +1,8 @@
 export function normalizeExpiration(expires) {
-    if (expires === undefined || expires === null) {
+    if (!expires || expires <= 0) {
         return undefined;
     }
     if (typeof expires === "bigint") {
-        if (expires <= 0n) {
-            return undefined;
-        }
         if (expires > 10000000000000n) {
             return Number(expires / 1000000n - 11644473600n);
         }
@@ -14,23 +11,10 @@ export function normalizeExpiration(expires) {
         }
         return Number(expires);
     }
-    if (!expires || Number.isNaN(expires)) {
-        return undefined;
+    // Chromium microseconds since 1601, Unix milliseconds, or Unix seconds.
+    if (expires > 10_000_000_000_000) {
+        return Math.round(expires / 1_000_000 - 11_644_473_600);
     }
-    const value = expires;
-    if (value <= 0) {
-        return undefined;
-    }
-    // Chromium can use microseconds since 1601 (Windows epoch) in sqlite stores.
-    if (value > 10_000_000_000_000) {
-        return Math.round(value / 1_000_000 - 11_644_473_600);
-    }
-    // milliseconds epoch
-    // (seconds epoch is already ~1.7e9, so the cutoff must be much higher than 1e9)
-    if (value > 10_000_000_000) {
-        return Math.round(value / 1000);
-    }
-    // seconds epoch
-    return Math.round(value);
+    return Math.round(expires > 10_000_000_000 ? expires / 1000 : expires);
 }
 //# sourceMappingURL=expire.js.map

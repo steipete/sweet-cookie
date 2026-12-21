@@ -16,58 +16,25 @@ Install:
 npm i @steipete/sweet-cookie
 ```
 
-CLI:
+## Try it with synthetic data
 
 ```bash
-npx @steipete/sweet-cookie github.com
-npx @steipete/sweet-cookie github.com --browser chrome --format header
+npx @steipete/sweet-cookie --help
+npx @steipete/sweet-cookie example.com --inline-json '[{"name":"theme","value":"blue","domain":"example.com"}]'
 ```
-
-Usage:
 
 ```ts
-import { getCookies, toCookieHeader } from "@steipete/sweet-cookie";
+import { getCookies } from "@steipete/sweet-cookie";
 
-const { cookies, warnings } = await getCookies({
+const { cookies } = await getCookies({
 	url: "https://example.com/",
-	names: ["session", "csrf"],
-	browsers: ["chrome", "edge", "firefox", "safari"],
+	inlineCookiesJson: '[{"name":"theme","value":"blue","domain":"example.com"}]',
 });
-
-for (const w of warnings) console.warn(w);
-const cookieHeader = toCookieHeader(cookies, { dedupeByName: true });
+console.log(cookies.length); // 1
 ```
 
-macOS and Linux Chromium targeting:
+An inline source must yield a match to stop the search. An empty or invalid payload can fall through to local browser sources. Only use profiles you own and keep exported values private. The extension masks all values in its preview. Clipboard and file exports contain actual values.
 
-```ts
-await getCookies({
-	url: "https://example.com/",
-	browsers: ["chrome"],
-	chromiumBrowser: "brave",
-});
-```
+Host-only cookies match exactly one host. Domain cookies remain distinct from host-only cookies during deduplication. Partitioned and container-scoped records are excluded when their isolation cannot be preserved.
 
-Windows Brave or other Chromium-family profiles:
-
-```ts
-await getCookies({
-	url: "https://example.com/",
-	browsers: ["chrome"],
-	chromeProfile: "~/.config/BraveSoftware/Brave-Browser/Default",
-});
-```
-
-Notes:
-
-- `profile` is a shared alias for `chromeProfile` / `edgeProfile`.
-- `chromiumBrowser` pins the macOS or Linux `chrome` backend to `chrome`, `brave`, `arc`, `chromium`, or `dia`; Arc and Dia are macOS-only.
-- On macOS, `chromiumBrowser` also selects the matching Keychain entry, including for custom profile paths.
-- Inline payloads win first; otherwise local backends run in declared order.
-- Cookie results preserve `hostOnly`; exact-host and domain scope remain distinct during filtering and deduplication.
-- Partitioned Chromium cookies and partitioned or container-scoped Firefox cookies are excluded with warnings because replay cannot preserve their isolation context.
-- On Windows, Brave and other Chromium-family profiles work via an explicit `chromeProfile` path.
-- `edgeProfile` falls back to `SWEET_COOKIE_CHROME_PROFILE` when `SWEET_COOKIE_EDGE_PROFILE` is unset.
-- On Linux, safe-storage overrides support Chrome, Chromium, Edge, and Brave.
-
-Docs + extension exporter: see the repo root README.
+See the [usage guide](https://github.com/steipete/sweet-cookie/blob/main/docs/usage.md) for the CLI, library API and platform requirements.

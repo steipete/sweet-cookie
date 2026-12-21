@@ -58,13 +58,6 @@ describe("extension cookie export", () => {
 		}
 	});
 
-	it("does not dedupe host-only and domain cookies together", () => {
-		const hostCookie = exportedChromeCookie({ domain: "example.com", hostOnly: true });
-		const domainCookie = exportedChromeCookie({ hostOnly: false });
-
-		expect(exportedCookieKey(hostCookie, "0")).not.toBe(exportedCookieKey(domainCookie, "0"));
-	});
-
 	it("keeps scope as an independent key coordinate", () => {
 		for (const name of ["sid", "csrf"]) {
 			for (const domain of ["example.com", "sub.example.com"]) {

@@ -1,32 +1,17 @@
 export function normalizeOrigins(url, extraOrigins) {
-    const origins = [];
-    try {
-        const parsed = new URL(url);
-        if (parsed.origin !== "null") {
-            origins.push(ensureTrailingSlash(parsed.origin));
-        }
-    }
-    catch {
-        // ignore
-    }
-    for (const raw of extraOrigins ?? []) {
-        const trimmed = raw.trim();
-        if (!trimmed) {
-            continue;
-        }
+    const origins = new Set();
+    for (const input of [url, ...(extraOrigins ?? []).map((raw) => raw.trim())]) {
         try {
-            const parsed = new URL(trimmed);
-            if (parsed.origin !== "null") {
-                origins.push(ensureTrailingSlash(parsed.origin));
+            const { origin } = new URL(input);
+            if (origin !== "null") {
+                origins.add(origin.endsWith("/") ? origin : `${origin}/`);
             }
         }
         catch {
-            // ignore malformed extras
+            // An invalid entry should not discard the other origins.
+            continue;
         }
     }
-    return Array.from(new Set(origins));
-}
-function ensureTrailingSlash(origin) {
-    return origin.endsWith("/") ? origin : `${origin}/`;
+    return [...origins];
 }
 //# sourceMappingURL=origins.js.map
