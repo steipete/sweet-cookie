@@ -4,6 +4,3 @@ packages:
 
 overrides:
   esbuild: 0.28.2
-
-onlyBuiltDependencies:
-  - esbuild
