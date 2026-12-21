@@ -58,20 +58,7 @@ Options:
 
 export function parseCliArgs(args: string[]): ParseResult {
 	let target: string | undefined;
-	let format: OutputFormat = "json";
-	let mode: GetCookiesOptions["mode"] | undefined;
-	let chromiumBrowser: GetCookiesOptions["chromiumBrowser"] | undefined;
-	let includeExpired: boolean | undefined;
-	let timeoutMs: number | undefined;
-	let debug: boolean | undefined;
-	let profile: string | undefined;
-	let chromeProfile: string | undefined;
-	let edgeProfile: string | undefined;
-	let firefoxProfile: string | undefined;
-	let safariCookiesFile: string | undefined;
-	let inlineCookiesFile: string | undefined;
-	let inlineCookiesJson: string | undefined;
-	let inlineCookiesBase64: string | undefined;
+	const options: CliOptions = { url: "", format: "json" };
 	const browserTokens: string[] = [];
 	const names: string[] = [];
 	const origins: string[] = [];
@@ -85,11 +72,11 @@ export function parseCliArgs(args: string[]): ParseResult {
 			return { ok: false, exitCode: 0, message: USAGE, usage: true };
 		}
 		if (arg === "--include-expired") {
-			includeExpired = true;
+			options.includeExpired = true;
 			continue;
 		}
 		if (arg === "--debug") {
-			debug = true;
+			options.debug = true;
 			continue;
 		}
 		if (arg.startsWith("--")) {
@@ -107,21 +94,21 @@ export function parseCliArgs(args: string[]): ParseResult {
 				if (value !== "json" && value !== "header") {
 					return fail(`Invalid --format: ${value}`);
 				}
-				format = value;
+				options.format = value;
 			} else if (name === "--name") {
 				names.push(...splitList(value));
 			} else if (name === "--origin") {
 				origins.push(...splitList(value).map(normalizeUrlInput));
 			} else if (name === "--profile") {
-				profile = value;
+				options.profile = value;
 			} else if (name === "--chrome-profile") {
-				chromeProfile = value;
+				options.chromeProfile = value;
 			} else if (name === "--edge-profile") {
-				edgeProfile = value;
+				options.edgeProfile = value;
 			} else if (name === "--firefox-profile") {
-				firefoxProfile = value;
+				options.firefoxProfile = value;
 			} else if (name === "--safari-cookies-file") {
-				safariCookiesFile = value;
+				options.safariCookiesFile = value;
 			} else if (name === "--chromium-browser") {
 				if (
 					value !== "chrome" &&
@@ -132,24 +119,24 @@ export function parseCliArgs(args: string[]): ParseResult {
 				) {
 					return fail(`Invalid --chromium-browser: ${value}`);
 				}
-				chromiumBrowser = value;
+				options.chromiumBrowser = value;
 			} else if (name === "--mode") {
 				if (value !== "merge" && value !== "first") {
 					return fail(`Invalid --mode: ${value}`);
 				}
-				mode = value;
+				options.mode = value;
 			} else if (name === "--timeout-ms") {
 				const parsed = Number(value);
 				if (!Number.isInteger(parsed) || parsed <= 0) {
 					return fail(`Invalid --timeout-ms: ${value}`);
 				}
-				timeoutMs = parsed;
+				options.timeoutMs = parsed;
 			} else if (name === "--inline-file") {
-				inlineCookiesFile = value;
+				options.inlineCookiesFile = value;
 			} else if (name === "--inline-json") {
-				inlineCookiesJson = value;
+				options.inlineCookiesJson = value;
 			} else if (name === "--inline-base64") {
-				inlineCookiesBase64 = value;
+				options.inlineCookiesBase64 = value;
 			} else {
 				return fail(`Unknown option: ${name}`);
 			}
@@ -171,27 +158,16 @@ export function parseCliArgs(args: string[]): ParseResult {
 		return fail(browsers.message);
 	}
 
-	const options: CliOptions = {
-		url: normalizeUrlInput(target),
-		format,
-	};
-	assignIfDefined(options, "browsers", browsers);
-	assignIfNonEmpty(options, "names", names);
-	assignIfNonEmpty(options, "origins", origins);
-	assignIfDefined(options, "profile", profile);
-	assignIfDefined(options, "chromeProfile", chromeProfile);
-	assignIfDefined(options, "edgeProfile", edgeProfile);
-	assignIfDefined(options, "firefoxProfile", firefoxProfile);
-	assignIfDefined(options, "safariCookiesFile", safariCookiesFile);
-	assignIfDefined(options, "chromiumBrowser", chromiumBrowser);
-	assignIfDefined(options, "mode", mode);
-	assignIfDefined(options, "includeExpired", includeExpired);
-	assignIfDefined(options, "timeoutMs", timeoutMs);
-	assignIfDefined(options, "debug", debug);
-	assignIfDefined(options, "inlineCookiesFile", inlineCookiesFile);
-	assignIfDefined(options, "inlineCookiesJson", inlineCookiesJson);
-	assignIfDefined(options, "inlineCookiesBase64", inlineCookiesBase64);
-
+	options.url = normalizeUrlInput(target);
+	if (browsers) {
+		options.browsers = browsers;
+	}
+	if (names.length) {
+		options.names = names;
+	}
+	if (origins.length) {
+		options.origins = origins;
+	}
 	return { ok: true, options };
 }
 
@@ -285,26 +261,6 @@ function normalizeBrowsers(tokens: string[]): BrowserName[] | undefined | Error 
 
 function fail(message: string): ParseResult {
 	return { ok: false, exitCode: 1, message };
-}
-
-function assignIfDefined<T extends object, K extends keyof T>(
-	target: T,
-	key: K,
-	value: T[K],
-): void {
-	if (value !== undefined) {
-		target[key] = value;
-	}
-}
-
-function assignIfNonEmpty<T extends object, K extends keyof T>(
-	target: T,
-	key: K,
-	value: T[K],
-): void {
-	if (Array.isArray(value) && value.length) {
-		target[key] = value;
-	}
 }
 
 function isCliEntrypoint(argvPath: string | undefined): boolean {

@@ -1,6 +1,6 @@
 type NodeSqliteModule = typeof import("node:sqlite");
 
-let cached: NodeSqliteModule | null = null;
+let cached: Promise<NodeSqliteModule> | undefined;
 
 export function supportsReadBigInts(): boolean {
 	const [majorRaw, minorRaw] = process.versions.node.split(".");
@@ -10,60 +10,43 @@ export function supportsReadBigInts(): boolean {
 	return (major === 22 && minor >= 18) || (major === 24 && minor >= 4) || major > 24;
 }
 
-function shouldSuppressSqliteExperimentalWarning(warning: unknown, args: unknown[]): boolean {
-	const message =
-		typeof warning === "string"
-			? warning
-			: warning instanceof Error
-				? warning.message
-				: typeof (warning as { message?: unknown } | null)?.message === "string"
-					? (warning as { message: string }).message
-					: null;
-
-	if (!message || !message.includes("SQLite is an experimental feature")) {
+function isSqliteWarning(warning: string | Error, options: unknown): boolean {
+	const message = typeof warning === "string" ? warning : warning.message;
+	if (typeof message !== "string" || !message.includes("SQLite is an experimental feature")) {
 		return false;
 	}
-
-	// Best-effort: only swallow the one noisy warning that Node emits when loading `node:sqlite`.
-	// We do *not* suppress arbitrary warnings, and we restore the original handler immediately.
-	const firstArg = args[0];
-	if (firstArg === "ExperimentalWarning") {
-		return true;
-	}
-	if (typeof firstArg === "object" && firstArg) {
-		const type = (firstArg as { type?: unknown }).type;
-		if (type === "ExperimentalWarning") {
-			return true;
-		}
-	}
-	if (warning instanceof Error && (warning as { name?: unknown }).name === "ExperimentalWarning") {
-		return true;
-	}
-
-	return false;
+	return (
+		options === "ExperimentalWarning" ||
+		(typeof options === "object" &&
+			options !== null &&
+			"type" in options &&
+			options.type === "ExperimentalWarning") ||
+		(warning instanceof Error && warning.name === "ExperimentalWarning")
+	);
 }
 
-export async function importNodeSqlite(): Promise<NodeSqliteModule> {
-	if (cached) {
-		return cached;
-	}
+export function importNodeSqlite(): Promise<NodeSqliteModule> {
+	// Share the in-flight import so concurrent callers never stack warning filters.
+	cached ??= loadSqlite().catch((error: unknown) => {
+		cached = undefined;
+		throw error;
+	});
+	return cached;
+}
 
-	// Node currently emits an ExperimentalWarning when importing `node:sqlite`.
-	// This is harmless noise for consumers of this library, so we silence only that specific warning.
-	const originalEmitWarning = process.emitWarning.bind(process);
-
-	process.emitWarning = (warning: unknown, ...args: unknown[]) => {
-		if (shouldSuppressSqliteExperimentalWarning(warning, args)) {
-			return;
+async function loadSqlite(): Promise<NodeSqliteModule> {
+	const original = Reflect.get(process, "emitWarning");
+	const filter = (warning: string | Error, ...args: unknown[]) => {
+		if (!isSqliteWarning(warning, args[0])) {
+			Reflect.apply(original, process, [warning, ...args]);
 		}
-		// @ts-expect-error - Node's overloads are awkward; preserve runtime behavior.
-		return originalEmitWarning(warning, ...args);
 	};
-
+	process.emitWarning = filter;
 	try {
-		cached = await import("node:sqlite");
-		return cached;
+		return await import("node:sqlite");
 	} finally {
-		process.emitWarning = originalEmitWarning;
+		if (process.emitWarning === filter) {
+			process.emitWarning = original;
+		}
 	}
 }

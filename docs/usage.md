@@ -32,13 +32,14 @@ The CLI accepts a domain or full URL. It prints cookie output to stdout and prov
 | `--inline-base64 <base64>`     | Read a base64-encoded JSON payload.                                                                   |
 | `-h`, `--help`                 | Show CLI help.                                                                                        |
 
-Examples:
+Try the CLI with synthetic data.
 
 ```bash
-npx @steipete/sweet-cookie github.com
-npx @steipete/sweet-cookie github.com --browser chrome --format header
-npx @steipete/sweet-cookie app.example.com --origin https://login.example.com --name session
+npx @steipete/sweet-cookie --help
+npx @steipete/sweet-cookie example.com --inline-json '[{"name":"theme","value":"blue","domain":"example.com"}]'
 ```
+
+The CLI prints actual values to stdout. Treat the output as private. A nonmatching or invalid inline payload can fall through to the configured local sources.
 
 ## Library API
 
@@ -100,6 +101,8 @@ Local Chromium and Firefox reads copy the cookie database and its journal files 
 Chromium schema 24 and newer encrypted cookies are returned only when their SHA-256 host binding matches the exact database host. Invalid or undecryptable values are skipped with a warning.
 
 Firefox schema 16 and newer store expiry in milliseconds; Sweet Cookie filters in those units and returns Unix seconds, as it does for older profiles.
+
+When loading `node:sqlite`, concurrent calls share a single import. Sweet Cookie restores the original warning handler unless the application installed a new one during loading.
 
 `timeoutMs` applies to each OS helper invocation (Keychain, Linux keyring, or Windows DPAPI). Omitted values retain the platform defaults: 3 seconds for Keychain/keyring and 5 seconds for DPAPI.
 
@@ -169,6 +172,8 @@ Chromium `v20` App-Bound Encryption on Windows binds some cookie values to the b
 Explicit function options take precedence over environment variables.
 
 ## Extension exporter
+
+The preview displays domain counts and up to six cookie names. Every value uses the same fixed mask. Clipboard and downloaded exports still contain sensitive data. Base64 is reversible.
 
 The extension in [`apps/extension`](../apps/extension) exports cookies from its current Chrome profile. It accepts a target URL, extra origins, and an optional cookie-name allowlist, then offers JSON, base64, and file outputs. The popup requests host permission for the entered origins at export time, stores only its origin and allowlist settings, and makes no network requests.
 

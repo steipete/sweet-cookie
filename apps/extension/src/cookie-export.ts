@@ -1,4 +1,4 @@
-export type SweetCookieSameSite = "Strict" | "Lax" | "None";
+type SweetCookieSameSite = "Strict" | "Lax" | "None";
 
 export type ExportedCookie = {
 	name: string;

@@ -1,4 +1,5 @@
 import { exportedCookieKey, mapChromeCookie, type ExportedCookie } from "./cookie-export.js";
+import { buildRedactedPreview } from "./preview.js";
 
 type ExportPayload = {
 	version: 1;
@@ -57,10 +58,10 @@ function schedulePreview(): void {
 	if (previewTimer) {
 		window.clearTimeout(previewTimer);
 	}
-	previewTimer = window.setTimeout(() => void refreshPreview(), 120);
+	previewTimer = window.setTimeout(refreshPreview, 120);
 }
 
-async function refreshPreview(): Promise<void> {
+function refreshPreview(): void {
 	const targetUrl = els.targetUrl.value.trim();
 	if (!targetUrl) {
 		els.previewBody.textContent = "—";
@@ -121,8 +122,7 @@ async function handleExport(mode: "json" | "base64" | "download"): Promise<void>
 
 	const json = JSON.stringify(payload, null, 2);
 
-	const preview = buildRedactedPreview(payload);
-	els.previewBody.textContent = preview;
+	els.previewBody.textContent = buildRedactedPreview(cookies);
 
 	if (mode === "json") {
 		await navigator.clipboard.writeText(json);
@@ -211,34 +211,6 @@ function downloadTextFile(filename: string, text: string): void {
 	a.download = filename;
 	a.click();
 	URL.revokeObjectURL(url);
-}
-
-function buildRedactedPreview(payload: ExportPayload): string {
-	const byDomain = new Map<string, number>();
-	for (const cookie of payload.cookies) {
-		const domain = cookie.domain ?? "unknown";
-		byDomain.set(domain, (byDomain.get(domain) ?? 0) + 1);
-	}
-	const domains = Array.from(byDomain.entries())
-		.sort((a, b) => b[1] - a[1])
-		.slice(0, 8)
-		.map(([domain, count]) => `${domain}: ${count}`)
-		.join("\n");
-
-	const sample = payload.cookies
-		.slice(0, 6)
-		.map((c) => `${c.name}=${redact(c.value)}`)
-		.join("\n");
-
-	return `cookies: ${payload.cookies.length}\n\nby domain:\n${domains || "—"}\n\nsample:\n${sample || "—"}`;
-}
-
-function redact(value: string): string {
-	const trimmed = value ?? "";
-	if (trimmed.length <= 6) {
-		return "••••••";
-	}
-	return `${trimmed.slice(0, 6)}…`;
 }
 
 function setStatus(message: string, kind: "ok" | "error" = "ok"): void {

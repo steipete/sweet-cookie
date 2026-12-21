@@ -1,19 +1,17 @@
 import { spawn } from "node:child_process";
 
+type CommandResult = { code: number; stdout: string; stderr: string };
+
 export async function execCapture(
 	file: string,
 	args: string[],
 	options: { timeoutMs?: number } = {},
-): Promise<{ code: number; stdout: string; stderr: string }> {
+): Promise<CommandResult> {
 	const timeoutMs = options.timeoutMs ?? 10_000;
 
-	const runOnce = (executable: string): Promise<{ code: number; stdout: string; stderr: string }> =>
+	const runOnce = (executable: string, argv: string[]): Promise<CommandResult> =>
 		new Promise((resolve) => {
-			// Keep this very small + predictable:
-			// - no shell by default (avoid quoting differences)
-			// - capture stdout/stderr for diagnostics
-			// - hard timeout so keychain/keyring calls can't hang forever in CI/SSH sessions
-			const child = spawn(executable, args, { stdio: ["ignore", "pipe", "pipe"] });
+			const child = spawn(executable, argv, { stdio: ["ignore", "pipe", "pipe"] });
 			let stdout = "";
 			let stderr = "";
 			child.stdout.setEncoding("utf8");
@@ -29,7 +27,7 @@ export async function execCapture(
 				try {
 					child.kill("SIGKILL");
 				} catch {
-					// ignore
+					// The process may have exited between the deadline and the signal.
 				}
 				resolve({ code: 124, stdout, stderr: `${stderr}\nTimed out after ${timeoutMs}ms` });
 			}, timeoutMs);
@@ -50,69 +48,25 @@ export async function execCapture(
 			});
 		});
 
-	const result = await runOnce(file);
+	const result = await runOnce(file, args);
 	if (process.platform !== "win32") {
 		return result;
 	}
 
 	/* c8 ignore start */
-	const runOnceCmd = (cmd: string): Promise<{ code: number; stdout: string; stderr: string }> => {
-		// On Windows, some tools are `.cmd`/`.bat` wrappers and won't exec directly.
-		// We fall back to `cmd.exe /c` and quote args ourselves.
-		const quoted = [cmd, ...args.map(cmdQuote)].join(" ");
-		return new Promise((resolve) => {
-			const child = spawn("cmd.exe", ["/d", "/s", "/c", quoted], {
-				stdio: ["ignore", "pipe", "pipe"],
-			});
-			let stdout = "";
-			let stderr = "";
-			child.stdout.setEncoding("utf8");
-			child.stderr.setEncoding("utf8");
-			child.stdout.on("data", (chunk) => {
-				stdout += chunk;
-			});
-			child.stderr.on("data", (chunk) => {
-				stderr += chunk;
-			});
-
-			const timer = setTimeout(() => {
-				try {
-					child.kill("SIGKILL");
-				} catch {
-					// ignore
-				}
-				resolve({ code: 124, stdout, stderr: `${stderr}\nTimed out after ${timeoutMs}ms` });
-			}, timeoutMs);
-			timer.unref?.();
-
-			child.on("error", (error) => {
-				clearTimeout(timer);
-				resolve({
-					code: 127,
-					stdout,
-					stderr: `${stderr}\n${error instanceof Error ? error.message : String(error)}`,
-				});
-			});
-
-			child.on("close", (code) => {
-				clearTimeout(timer);
-				resolve({ code: code ?? 0, stdout, stderr });
-			});
-		});
-	};
-
-	const stderr = result.stderr.toLowerCase();
-	if (result.code === 127 && stderr.includes("enoent") && !file.toLowerCase().endsWith(".cmd")) {
-		const cmdResult = await runOnceCmd(`${file}.cmd`);
-		if (!(cmdResult.code === 127 && cmdResult.stderr.toLowerCase().includes("enoent"))) {
-			return cmdResult;
-		}
-	}
-
-	if (result.code === 127 && stderr.includes("enoent") && !file.toLowerCase().endsWith(".bat")) {
-		const batResult = await runOnceCmd(`${file}.bat`);
-		if (!(batResult.code === 127 && batResult.stderr.toLowerCase().includes("enoent"))) {
-			return batResult;
+	// Windows command wrappers need cmd.exe. Retry only when the executable was missing.
+	const missing = (attempt: CommandResult) =>
+		attempt.code === 127 && attempt.stderr.toLowerCase().includes("enoent");
+	if (missing(result)) {
+		for (const suffix of [".cmd", ".bat"]) {
+			if (file.toLowerCase().endsWith(suffix)) {
+				continue;
+			}
+			const quoted = [file + suffix, ...args.map(cmdQuote)].join(" ");
+			const attempt = await runOnce("cmd.exe", ["/d", "/s", "/c", quoted]);
+			if (!missing(attempt)) {
+				return attempt;
+			}
 		}
 	}
 	/* c8 ignore stop */

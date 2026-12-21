@@ -1,6 +1,6 @@
 import { resolveSafeStoragePassword } from "./safeStorage.js";
 import { execCapture } from "../../util/exec.js";
-export async function readKeychainGenericPassword(options) {
+async function readKeychainGenericPassword(options) {
     const res = await execCapture("security", ["find-generic-password", "-w", "-a", options.account, "-s", options.service], { timeoutMs: options.timeoutMs });
     if (res.code === 0) {
         const password = res.stdout.trim();

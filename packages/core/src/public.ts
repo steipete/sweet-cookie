@@ -69,7 +69,7 @@ async function collectCookies(
 	}
 	const mode = options.mode ?? parseModeEnv() ?? "merge";
 
-	const inlineSources = await resolveInlineSources(options);
+	const inlineSources = resolveInlineSources(options);
 	let excludedUnsupportedInlineIsolation = false;
 	// Inline sources are the most reliable path (they bypass DB locks + keychain prompts).
 	// We short-circuit on the first inline source that yields any cookies.
@@ -233,7 +233,8 @@ async function collectProfileResults(
 	readProfile: (profile: string | typeof ALL_PROFILES | undefined) => Promise<GetCookiesResult>,
 	profile: ProfileType | undefined,
 ): Promise<GetCookiesResult> {
-	const selectors = normalizeProfileSelectors(profile);
+	const selectors =
+		profile === ALL_PROFILES ? ([ALL_PROFILES] as const) : normalizePathSelectors(profile);
 	const warnings: string[] = [];
 	const merged = new Map<string, Cookie>();
 	const includeProfileInKey = selectors.length > 1 || selectors[0] === ALL_PROFILES;
@@ -242,9 +243,7 @@ async function collectProfileResults(
 		const result = await readProfile(selector);
 		warnings.push(...result.warnings);
 		for (const cookie of result.cookies) {
-			const profileKey = includeProfileInKey ? (cookie.source?.profile ?? "") : "";
-			const storeKey = cookie.source?.storeId ?? "";
-			const key = `${cookie.name}|${cookie.domain ?? ""}|${cookie.hostOnly === true ? "host" : "domain"}|${cookie.path ?? ""}|${profileKey}|${storeKey}`;
+			const key = mergeCookieKey(cookie, { includeProfileInKey, includeStoreInKey: true });
 			if (!merged.has(key)) {
 				merged.set(key, cookie);
 			}
@@ -252,23 +251,6 @@ async function collectProfileResults(
 	}
 
 	return { cookies: Array.from(merged.values()), warnings };
-}
-
-function normalizeProfileSelectors(
-	profile: ProfileType | undefined,
-): Array<string | typeof ALL_PROFILES | undefined> {
-	if (profile === undefined) {
-		return [undefined];
-	}
-	if (profile === ALL_PROFILES) {
-		return [ALL_PROFILES];
-	}
-	if (Array.isArray(profile)) {
-		const cleaned = profile.map((value) => value.trim()).filter(Boolean);
-		return cleaned.length ? cleaned : [undefined];
-	}
-	const cleaned = profile.trim();
-	return cleaned ? [cleaned] : [undefined];
 }
 
 function normalizePathSelectors(pathValue: PathType | undefined): Array<string | undefined> {
@@ -332,9 +314,9 @@ function normalizeNames(names?: string[]): Set<string> | null {
 	return new Set(cleaned);
 }
 
-async function resolveInlineSources(
+function resolveInlineSources(
 	options: Omit<GetCookiesOptions, "url" | "origins">,
-): Promise<Array<{ source: string; payload: string }>> {
+): Array<{ source: string; payload: string }> {
 	const sources: Array<{ source: string; payload: string }> = [];
 	if (options.inlineCookiesJson) {
 		sources.push({ source: "inline-json", payload: options.inlineCookiesJson });

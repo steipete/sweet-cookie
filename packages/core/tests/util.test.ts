@@ -41,6 +41,10 @@ describe("util", () => {
 	it("normalizeExpiration() handles seconds/ms/chromium microseconds", () => {
 		expect(normalizeExpiration(undefined)).toBeUndefined();
 		expect(normalizeExpiration(0)).toBeUndefined();
+		expect(normalizeExpiration(Number.NaN)).toBeUndefined();
+		expect(normalizeExpiration(-1n)).toBeUndefined();
+		expect(normalizeExpiration(1_700_000_000_750n)).toBe(1_700_000_000);
+		expect(normalizeExpiration(1_700_000_000_750)).toBe(1_700_000_001);
 
 		expect(normalizeExpiration(1_700_000_000)).toBe(1_700_000_000);
 		expect(normalizeExpiration(1_700_000_000_000)).toBe(1_700_000_000);
@@ -120,13 +124,19 @@ describe("util", () => {
 		expect(ok.stdout).toBe("out");
 		expect(ok.stderr).toBe("err");
 
-		const neverDir = mkdtempSync(path.join(tmpdir(), "sweet-cookie-exec-"));
-		const script = path.join(neverDir, "sleep.js");
-		writeFileSync(script, "setTimeout(() => {}, 100_000);", "utf8");
-
-		const timed = await execCapture(process.execPath, [script], { timeoutMs: 25 });
+		const timed = await execCapture(process.execPath, ["-e", "setTimeout(() => {}, 100_000);"], {
+			timeoutMs: 25,
+		});
 		expect(timed.code).toBe(124);
 		expect(timed.stderr).toContain("Timed out");
+	});
+
+	it("returns the child exit code and its diagnostic on failure", async () => {
+		const result = await execCapture(process.execPath, [
+			"-e",
+			'process.stderr.write("fixture"); process.exitCode = 7;',
+		]);
+		expect(result).toEqual({ code: 7, stdout: "", stderr: "fixture" });
 	});
 
 	it("supportsReadBigInts() matches the DatabaseSync constructor option versions", () => {
