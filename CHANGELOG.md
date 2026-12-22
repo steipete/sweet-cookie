@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.6.0 - 2026-12-22
+
+**Highlights:** The CLI now rejects blank inputs before they can broaden a cookie search, and `sweet-cookie --version` prints the installed version.
+
 - Reject blank CLI targets, option values and empty lists before they can silently select default sources or drop filters. Add `--version` to report the installed package version.
 
 ## 0.5.1 - 2026-12-21
