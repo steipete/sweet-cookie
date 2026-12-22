@@ -20,6 +20,7 @@ npm i @steipete/sweet-cookie
 
 ```bash
 npx @steipete/sweet-cookie --help
+npx @steipete/sweet-cookie --version
 npx @steipete/sweet-cookie example.com --inline-json '[{"name":"theme","value":"blue","domain":"example.com"}]'
 ```
 
@@ -32,6 +33,8 @@ const { cookies } = await getCookies({
 });
 console.log(cookies.length); // 1
 ```
+
+Blank targets, missing or blank option values, and empty filter lists are rejected before source selection. Omit an optional flag to use its default.
 
 An inline source must yield a match to stop the search. An empty or invalid payload can fall through to local browser sources. Only use profiles you own and keep exported values private. The extension masks all values in its preview. Clipboard and file exports contain actual values.
 

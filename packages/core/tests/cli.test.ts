@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { formatCookies, parseCliArgs, runCli } from "../src/cli.js";
@@ -112,12 +113,84 @@ describe("CLI", () => {
 	});
 
 	it("omits unspecified options and keeps the last explicit value", () => {
-		expect(
-			parseCliArgs(["example.test", "--format", "header", "--format=json", "--name=,"]),
-		).toEqual({
+		expect(parseCliArgs(["example.test", "--format", "header", "--format=json"])).toEqual({
 			ok: true,
 			options: { url: "https://example.test/", format: "json" },
 		});
+	});
+
+	it.each([
+		"browser",
+		"browsers",
+		"format",
+		"name",
+		"origin",
+		"profile",
+		"chrome-profile",
+		"edge-profile",
+		"firefox-profile",
+		"safari-cookies-file",
+		"chromium-browser",
+		"mode",
+		"timeout-ms",
+		"inline-file",
+		"inline-json",
+		"inline-base64",
+	])("rejects missing and blank --%s values", (name) => {
+		const flag = `--${name}`;
+		for (const args of [
+			[flag],
+			[flag, ""],
+			[flag, " \t"],
+			[flag + "="],
+			[flag + "=  "],
+			[flag, "--debug"],
+			[flag, "-h"],
+		]) {
+			expect(parseCliArgs(["example.test", ...args])).toMatchObject({
+				ok: false,
+				exitCode: 1,
+				message: expect.stringContaining(flag),
+			});
+		}
+	});
+
+	it.each(["browser", "browsers", "origin", "name"])("rejects an empty --%s list", (name) => {
+		expect(parseCliArgs(["example.test", `--${name}= , `])).toMatchObject({
+			ok: false,
+			exitCode: 1,
+		});
+	});
+
+	it("rejects a blank target or a repeated blank filter", () => {
+		for (const args of [
+			[""],
+			["  "],
+			["", "example.test"],
+			["example.test", "--name=a", "--name="],
+		]) {
+			expect(parseCliArgs(args)).toMatchObject({
+				ok: false,
+				exitCode: 1,
+				message: expect.stringMatching(/blank|missing/i),
+			});
+		}
+	});
+
+	it("prints the installed version without a target", async () => {
+		const manifest = JSON.parse(
+			readFileSync(new URL("../package.json", import.meta.url), "utf8"),
+		) as { version: string };
+		const stdout: string[] = [];
+		const stderr: string[] = [];
+		expect(
+			await runCli(["--version"], {
+				stdout: { write: (chunk: string) => stdout.push(chunk) > 0 },
+				stderr: { write: (chunk: string) => stderr.push(chunk) > 0 },
+			}),
+		).toBe(0);
+		expect(stdout.join("")).toBe(manifest.version + "\n");
+		expect(stderr).toEqual([]);
 	});
 
 	it("returns usage without a target or on request", () => {

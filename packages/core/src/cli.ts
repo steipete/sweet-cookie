@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { realpathSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { getCookies, toCookieHeader } from "./public.js";
@@ -53,6 +53,7 @@ Options:
   --inline-file <path>          Inline cookie JSON/base64 file.
   --inline-json <json>          Inline cookie JSON payload.
   --inline-base64 <base64>      Inline cookie base64 payload.
+  --version                     Show the installed version.
   -h, --help                    Show this help.
 `;
 
@@ -65,11 +66,17 @@ export function parseCliArgs(args: string[]): ParseResult {
 
 	for (let i = 0; i < args.length; i += 1) {
 		const arg = args[i];
-		if (!arg) {
-			continue;
+		if (!arg?.trim()) {
+			return fail("Domain or URL must not be blank");
 		}
 		if (arg === "-h" || arg === "--help") {
 			return { ok: false, exitCode: 0, message: USAGE, usage: true };
+		}
+		if (arg === "--version") {
+			const manifest = JSON.parse(
+				readFileSync(new URL("../package.json", import.meta.url), "utf8"),
+			) as { version: string };
+			return { ok: false, exitCode: 0, message: manifest.version };
 		}
 		if (arg === "--include-expired") {
 			options.includeExpired = true;
@@ -84,21 +91,32 @@ export function parseCliArgs(args: string[]): ParseResult {
 			if (consumedNext) {
 				i += 1;
 			}
-			if (value === undefined) {
+			if (!value?.trim()) {
 				return fail(`Missing value for ${name}`);
 			}
 
-			if (name === "--browser" || name === "--browsers") {
-				browserTokens.push(...splitList(value));
+			if (
+				name === "--browser" ||
+				name === "--browsers" ||
+				name === "--name" ||
+				name === "--origin"
+			) {
+				const items = splitList(value);
+				if (!items.length) {
+					return fail(`Missing value for ${name}`);
+				}
+				if (name === "--name") {
+					names.push(...items);
+				} else if (name === "--origin") {
+					origins.push(...items.map(normalizeUrlInput));
+				} else {
+					browserTokens.push(...items);
+				}
 			} else if (name === "--format") {
 				if (value !== "json" && value !== "header") {
 					return fail(`Invalid --format: ${value}`);
 				}
 				options.format = value;
-			} else if (name === "--name") {
-				names.push(...splitList(value));
-			} else if (name === "--origin") {
-				origins.push(...splitList(value).map(normalizeUrlInput));
 			} else if (name === "--profile") {
 				options.profile = value;
 			} else if (name === "--chrome-profile") {
@@ -216,7 +234,7 @@ function readOptionValue(
 		return { name: raw.slice(0, eq), value: raw.slice(eq + 1), consumedNext: false };
 	}
 	const value = args[index + 1];
-	if (value === undefined || value.startsWith("--")) {
+	if (value === undefined || value === "-h" || value.startsWith("--")) {
 		return { name: raw, consumedNext: false };
 	}
 	return { name: raw, value, consumedNext: true };
