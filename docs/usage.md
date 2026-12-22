@@ -8,7 +8,7 @@ This guide covers the complete CLI surface, library options, source behavior, pr
 Usage: sweet-cookie <domain-or-url> [options]
 ```
 
-The CLI accepts a domain or full URL. It prints cookie output to stdout and provider warnings to stderr.
+The CLI accepts a domain or full URL. Omit an optional filter to use its default. A blank target, a missing or whitespace-only option value, or a list with no entries fails before any data source is opened. It prints cookie output to stdout and provider warnings to stderr.
 
 | Option                         | Description                                                                                           |
 | ------------------------------ | ----------------------------------------------------------------------------------------------------- |
@@ -30,6 +30,7 @@ The CLI accepts a domain or full URL. It prints cookie output to stdout and prov
 | `--inline-file <path>`         | Read an inline JSON or base64 payload from a file.                                                    |
 | `--inline-json <json>`         | Read an inline JSON payload.                                                                          |
 | `--inline-base64 <base64>`     | Read a base64-encoded JSON payload.                                                                   |
+| `--version`                    | Print the installed package version and exit.                                                         |
 | `-h`, `--help`                 | Show CLI help.                                                                                        |
 
 Try the CLI with synthetic data.

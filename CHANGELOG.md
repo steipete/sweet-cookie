@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reject blank CLI targets, option values and empty lists before they can silently select default sources or drop filters. Add `--version` to report the installed package version.
+
 ## 0.5.1 - 2026-12-21
 
 **Highlights:** Fix macOS Chromium and Edge cookie reads in custom data directories, prevent the extension preview from exposing partial cookie values, and preserve application warning handlers.
